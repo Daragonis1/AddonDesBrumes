@@ -184,6 +184,7 @@ function Stats.ReceiveRest(pct)
     ADB.Print(format("Le repos vous a restauré %d%% de vos PV et PM.", pct))
     ADB.Talents.OnRest()
     ADB.Sync.AfterLocalChange()
+    ADB.RestChoice.Show()
 end
 
 ------------------------------------------------------------------------------

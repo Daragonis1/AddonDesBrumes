@@ -158,6 +158,18 @@ function Items.CountConsumable(kind)
     return n
 end
 
+-- Removes one unit of the first stack of `kind`. Returns true if one was removed.
+function Items.RemoveConsumable(kind)
+    for i = 1, ADB.INV_SLOTS do
+        local s = ADB.db.inventory[i]
+        if s and s.kind == kind then
+            Items.RemoveAt(i)
+            return true
+        end
+    end
+    return false
+end
+
 -- Removes `n` units of a consumable (all or nothing).
 function Items.Spend(kind, n)
     if Items.CountConsumable(kind) < n then return false end

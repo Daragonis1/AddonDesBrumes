@@ -159,6 +159,7 @@ function Pets.UseSkill(i)
                 ADB.Buffs.Request(-1, sk.stun, 1, ADB.Buffs.KeyFromEntry(entry))
                 msg = msg .. format(" La cible est étourdie (%d tour).", sk.stun)
             end
+            if sk.buff then ADB.Buffs.Request(sk.buff, 0, 1, ADB.Buffs.KeyFromEntry(entry)) end
         end
         if ADB.Effects.OnPetHit then ADB.Effects.OnPetHit(p) end
     end

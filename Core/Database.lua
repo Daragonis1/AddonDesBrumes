@@ -21,6 +21,9 @@ ADB.DB_DEFAULTS = {
     talents = { trees = {}, learned = {}, cooldowns = {} },
     settings = { questFont = 1, playerScale = 1, petScale = 1, groupScale = 1, targetScale = 1 },
     aspirationPoints = 0,
+    guild = {},
+    guildSeq = 0,
+    guildDone = {},
 }
 
 ------------------------------------------------------------------------------
@@ -173,7 +176,7 @@ function ADB.InitDB()
     db.copper = Clamp(floor(tonumber(db.copper) or 0), 0, ADB.COPPER_MAX)
     db.shield = Clamp(floor(tonumber(db.shield) or 0), 0, ADB.SHIELD_MAX)
     db.aspirationPoints = max(0, floor(tonumber(db.aspirationPoints) or 0))
-    db.giant = (db.giant == true) or nil     -- Potion de taille de géant (jusqu'au prochain repos)
+    db.giant = (db.giant == true) or nil -- Potion de taille de géant (jusqu'au prochain repos)
     ADB.Professions.InitDB(db)
 
     local inv = {}
@@ -231,7 +234,7 @@ function ADB.InitDB()
     if db.mp == nil then db.mp = maxMp end
     db.hp = Clamp(db.hp, 0, maxHp)
     db.mp = Clamp(db.mp, 0, maxMp)
-
+    ADB.Guild.InitDB(db)
     ADB.Talents.InitDB(db)
     ADB.db = db
 end

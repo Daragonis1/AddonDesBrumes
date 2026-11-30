@@ -10,50 +10,14 @@ local GT = {}
 ADB.GmTools = GT
 
 ------------------------------------------------------------------------------
--- XP
+-- GM hub (ADBMJFrame)
 ------------------------------------------------------------------------------
-function GT.OpenXp()
+function GT.OpenHub()
     if not ADB.IsGM() then
         ADB.Print("Seul le MJ (chef de groupe) peut utiliser cet outil.")
         return
     end
     ADBMJFrame:Show()
-end
-
-local function ReadXp()
-    local v = tonumber(ADBMJFrame.XPEdit:GetText())
-    if not v or floor(v) == 0 then
-        ADB.Print("Montant d'XP invalide (1 à " .. ADB.XP_SEND_MAX .. ").")
-        return nil
-    end
-    return Clamp(floor(v), -ADB.XP_SEND_MAX, ADB.XP_SEND_MAX)
-end
-
-function GT.XpTarget()
-    if not ADB.IsGM() then return end
-    if not UnitExists("target") or not UnitIsPlayer("target") then
-        ADB.Print("Ciblez d'abord un joueur.")
-        return
-    end
-    local m = ReadXp()
-    if not m then return end
-    local name = UnitName("target")
-    if name == ADB.playerName then
-        ADB.Stats.ReceiveXP(m)
-    elseif ADB.roster[name] then
-        ADB.Net.Send(format("XP;%s;%d", name, m))
-        ADB.Print(format("%d XP envoyés à %s.", m, ADB.Stats.DisplayName(name)))
-    else
-        ADB.Print(name .. " n'a pas l'addon (aucune fiche reçue).")
-    end
-end
-
-function GT.XpGroup()
-    if not ADB.IsGM() then return end
-    local m = ReadXp()
-    if not m then return end
-    ADB.Net.Send(format("XPALL;%d", m))
-    ADB.Print(format("%d XP envoyés au groupe.", m))
 end
 
 ------------------------------------------------------------------------------
@@ -547,21 +511,22 @@ hooksecurefunc(ADB.ConfigWindow, "RefreshSheet", UpdateAltButton)
 ------------------------------------------------------------------------------
 function GT.Setup()
     local mj = ADBMJFrame
-    mj:SetHeight(260)
+    mj:SetHeight(200)
     mj.RestButton:ClearAllPoints()
     mj.RestButton:SetPoint("BOTTOMLEFT", 20, 16)
     mj.RestButton:SetWidth(125)
-    UI.Button(mj, "Combat", 155, -130, 125, function()
+    UI.Button(mj, "Gestion de guilde", 20, -40, 260, function() ADB.GuildUI.Open() end)
+    UI.Button(mj, "Quêtes", 20, -70, 125, function() ADB.QuestUI.OpenEditor() end)
+    UI.Button(mj, "Combat", 155, -70, 125, function()
         if ADB.phase == "IDLE" then ADB.Combat.Start() else ADB.CombatUI.Refresh() end
     end)
-    UI.Button(mj, "Quêtes", 20, -130, 125, function() ADB.QuestUI.OpenEditor() end)
 
     -- loot launcher
-    UI.Label(mj, "Objet", 20, -162)
-    mj.LootName = UI.Input(mj, 70, -159, 200, 30)
+    UI.Label(mj, "Objet", 20, -102)
+    mj.LootName = UI.Input(mj, 70, -99, 200, 30)
     mj.LootRarity = 3
     local d = CreateFrame("Frame", "ADBLootRarDrop", mj, "UIDropDownMenuTemplate")
-    d:SetPoint("TOPLEFT", 0, -180)
+    d:SetPoint("TOPLEFT", 0, -120)
     UIDropDownMenu_SetWidth(d, 120)
     local function RarityText(i) return "|cff" .. ADB.RARITIES[i].hex .. ADB.RARITIES[i].name .. "|r" end
     UIDropDownMenu_Initialize(d, function(_, level)
@@ -577,7 +542,7 @@ function GT.Setup()
         end
     end)
     UIDropDownMenu_SetText(d, RarityText(mj.LootRarity))
-    UI.Button(mj, "Lancer le butin", 150, -184, 130, function()
+    UI.Button(mj, "Lancer le butin", 150, -124, 130, function()
         ADB.Loot.Start(mj.LootRarity, mj.LootName:GetText())
     end)
 

@@ -159,7 +159,7 @@ Slash.Register("nom", function(rest)
 end)
 
 Slash.Register("pnj", function() ADB.MJ("GmTools", "OpenNpcCreate") end)
-Slash.Register({ "mj", "xp" }, function() ADB.MJ("GmTools", "OpenXp") end)
+Slash.Register("mj", function() ADB.MJ("GmTools", "OpenHub") end)
 Slash.Register("combat", function(rest)
     local w1, w2, w3 = (rest or ""):lower():match("^(%S*)%s*(%S*)%s*(%S*)")
     if w1 ~= "enemy" then return ADB.Combat.Start() end

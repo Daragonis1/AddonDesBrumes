@@ -266,14 +266,14 @@
           <OnLeave>GameTooltip:Hide()</OnLeave>
         </Scripts>
       </Button>
-      <Button parentKey="XPButton" inherits="UIPanelButtonTemplate" text="XP" hidden="true">
-        <Size x="30" y="20" />
+            <Button parentKey="GuildButton" inherits="UIPanelButtonTemplate" text="Guilde" hidden="true">
+        <Size x="44" y="20" />
         <Anchors><Anchor point="TOPLEFT" x="104" y="0" /></Anchors>
         <Scripts>
-          <OnClick>ADB.GmTools.OpenXp()</OnClick>
+          <OnClick>ADB.GuildUI.Toggle()</OnClick>
           <OnEnter>
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:AddLine("Distribuer de l'expérience (MJ)", 1, 1, 1)
+            GameTooltip:AddLine("Gestion de guilde (MJ)", 1, 1, 1)
             GameTooltip:Show()
           </OnEnter>
           <OnLeave>GameTooltip:Hide()</OnLeave>
@@ -344,22 +344,22 @@
         <Anchors><Anchor point="BOTTOM" x="0" y="104" /></Anchors>
         <Scripts><OnClick>ADB.PetUI.ToggleMenu()</OnClick></Scripts>
       </Button>
-      <Button parentKey="ItemButton" inherits="UIPanelButtonTemplate" text="Créer un objet (MJ)">
+      <Button parentKey="ItemButton" inherits="UIPanelButtonTemplate" text="Créer un objet">
         <Size x="200" y="24" />
         <Anchors><Anchor point="BOTTOM" x="0" y="104" /></Anchors>
         <Scripts><OnClick>ADB.ItemCreator.Open()</OnClick></Scripts>
       </Button>
-      <Button parentKey="GmButton" inherits="UIPanelButtonTemplate" text="Outils MJ (XP)">
+            <Button parentKey="GmButton" inherits="UIPanelButtonTemplate" text="Outils MJ">
         <Size x="200" y="24" />
         <Anchors><Anchor point="BOTTOM" x="0" y="76" /></Anchors>
-        <Scripts><OnClick>ADB.GmTools.OpenXp()</OnClick></Scripts>
+        <Scripts><OnClick>ADB.GmTools.OpenHub()</OnClick></Scripts>
       </Button>
-      <Button parentKey="NpcButton" inherits="UIPanelButtonTemplate" text="Créer un PNJ (MJ)">
+      <Button parentKey="NpcButton" inherits="UIPanelButtonTemplate" text="Créer un PNJ">
         <Size x="200" y="24" />
         <Anchors><Anchor point="BOTTOM" x="0" y="48" /></Anchors>
         <Scripts><OnClick>ADB.GmTools.OpenNpcCreate()</OnClick></Scripts>
       </Button>
-      <Button parentKey="TargetSheetButton" inherits="UIPanelButtonTemplate" text="Fiche de la cible (MJ)">
+      <Button parentKey="TargetSheetButton" inherits="UIPanelButtonTemplate" text="Fiche de la cible">
         <Size x="200" y="24" />
         <Anchors><Anchor point="BOTTOM" x="0" y="20" /></Anchors>
         <Scripts><OnClick>ADB.ConfigWindow.ViewTargetSheet()</OnClick></Scripts>
@@ -376,39 +376,12 @@
     </Scripts>
   </Frame>
 
-  <!-- GM tools: XP distribution + rest access -->
+  <!-- GM tools hub: guild / quests / combat / loot / rest -->
   <Frame name="ADBMJFrame" parent="UIParent" inherits="BasicFrameTemplateWithInset"
     frameStrata="DIALOG" toplevel="true" movable="true" clampedToScreen="true" enableMouse="true" hidden="true">
     <Size x="300" y="170" />
     <Anchors><Anchor point="CENTER" x="-300" y="120" /></Anchors>
-    <Layers>
-      <Layer level="ARTWORK">
-        <FontString parentKey="XPLabel" inherits="GameFontHighlight" justifyH="LEFT" text="Points d'XP">
-          <Size x="100" y="20" />
-          <Anchors><Anchor point="TOPLEFT" x="20" y="-42" /></Anchors>
-        </FontString>
-      </Layer>
-    </Layers>
     <Frames>
-      <EditBox parentKey="XPEdit" inherits="InputBoxTemplate" autoFocus="false" letters="7">
-        <Size x="100" y="22" />
-        <Anchors><Anchor point="TOPLEFT" x="130" y="-41" /></Anchors>
-        <FontString inherits="ChatFontNormal" />
-        <Scripts>
-          <OnEnterPressed>self:ClearFocus()</OnEnterPressed>
-          <OnEscapePressed>self:ClearFocus()</OnEscapePressed>
-        </Scripts>
-      </EditBox>
-      <Button parentKey="XPTargetButton" inherits="UIPanelButtonTemplate" text="XP à la cible">
-        <Size x="125" y="24" />
-        <Anchors><Anchor point="TOPLEFT" x="20" y="-76" /></Anchors>
-        <Scripts><OnClick>ADB.GmTools.XpTarget()</OnClick></Scripts>
-      </Button>
-      <Button parentKey="XPGroupButton" inherits="UIPanelButtonTemplate" text="XP au groupe">
-        <Size x="125" y="24" />
-        <Anchors><Anchor point="TOPRIGHT" x="-20" y="-76" /></Anchors>
-        <Scripts><OnClick>ADB.GmTools.XpGroup()</OnClick></Scripts>
-      </Button>
       <Button parentKey="RestButton" inherits="UIPanelButtonTemplate" text="Repos">
         <Size x="140" y="24" />
         <Anchors><Anchor point="BOTTOM" x="0" y="16" /></Anchors>

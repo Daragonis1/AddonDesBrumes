@@ -1,4 +1,4 @@
--- Logic/Sync.lua : player-state replication and GM→player commands (S, Q, SET, XP, XPALL, REST, GOLD, GOLDM, IE, IC, phases, CD).
+-- Logic/Sync.lua : player-state replication and GM→player commands (S, Q, SET, XP, REST, GOLD, GOLDM, IE, IC, phases, CD).
 local ADB = ADB
 local Net = ADB.Net
 local format, floor, min = string.format, math.floor, math.min
@@ -104,14 +104,12 @@ Net.Register("XP", function(sender, message)
     if p[2] == ADB.playerName and amount and ADB.IsGMName(sender) then ADB.Stats.ReceiveXP(amount) end
 end)
 
-Net.Register("XPALL", function(sender, message)
-    local amount = tonumber(Net.Split(message)[2])
-    if amount and ADB.IsGMName(sender) then ADB.Stats.ReceiveXP(amount) end
-end)
-
 Net.Register("REST", function(sender, message)
     local pct = tonumber(Net.Split(message)[2])
-    if pct and ADB.IsGMName(sender) then ADB.Stats.ReceiveRest(pct) end
+    if pct and ADB.IsGMName(sender) then
+        ADB.Stats.ReceiveRest(pct)
+        ADB.RestChoice.Show()
+    end
 end)
 
 Net.RegisterMany({ "GOLD", "GOLDM" }, function(sender, message, cmd)

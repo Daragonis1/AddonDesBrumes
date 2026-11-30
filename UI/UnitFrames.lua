@@ -564,7 +564,7 @@ function UF.RefreshNpcs()
     if ADBNpcFrame then
         ADBNpcFrame.CreateButton:SetShown(isGM)
         ADBNpcFrame.RestButton:SetShown(isGM)
-        ADBNpcFrame.XPButton:SetShown(isGM)
+        ADBNpcFrame.GuildButton:SetShown(isGM)
     end
     UF.RefreshTarget()
     UF.UpdateTargeting()

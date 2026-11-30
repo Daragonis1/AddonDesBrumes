@@ -50,6 +50,7 @@ Logic\Loot.lua
 UI\QuestUI.lua
 Logic\Inspect.lua
 Logic\Gifts.lua
+Logic\Guild.lua
 Logic\Alt.lua
 Logic\Story.lua
 Logic\Boss.lua
@@ -57,6 +58,7 @@ Logic\Forms.lua
 Logic\CombatFeedback.lua
 UI\TypingIndicator.lua
 UI\GmTools.lua
+UI\GuildUI.lua
 UI\Settings.lua
 UI\ProfessionUI.lua
 UI\RestChoice.lua

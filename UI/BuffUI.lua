@@ -272,7 +272,7 @@ function BU.Create()
     t:SetPoint("TOPLEFT", ADBTargetFrame, "BOTTOMLEFT", 4, -18)
     ADB.buffTarget = t
     CreateWindow()
-    UI.Button(ADBMJFrame, "Buffs / Debuffs", 155, -220, 125, function() Buffs.SlashCommand("") end)
+    UI.Button(ADBMJFrame, "Buffs / Debuffs", 155, -160, 125, function() Buffs.SlashCommand("") end)
 end
 
 ADB.Events.Register("PLAYER_LOGIN", BU.Create)
