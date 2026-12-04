@@ -24,21 +24,90 @@ Buffs.TYPE = {
     DISADVANTAGE = 7,
     WRATH = 8,
     BOSS = 9,
-    RESIST = 10
+    RESIST = 10,
+    STATS = 11
 }
 Buffs.LABELS = { "Dégâts", "Soins", "Immobilisation", "Étourdissement", "Silence", "Avantage", "Désavantage",
-    "Courroux Bestial", "Boss", "Résistance" }
+    "Courroux Bestial", "Boss", "Résistance", "Bonus de stats" }
 Buffs.BOSS_ID = -3 -- effet intégré, toujours appliqué aux boss (ne réserve plus l'ID 20)
 local T = Buffs.TYPE
 local MAX_DEFS, PER_TARGET = 999, 8
 Buffs.MAX_DEFS = MAX_DEFS
 local IMMUNE = { [T.ROOT] = true, [T.STUN] = true, [T.SILENCE] = true, [T.DISADVANTAGE] = true }
 
+------------------------------------------------------------------------------
+-- StatsBuff : 9 modificateurs entiers (négatif = malus)
+------------------------------------------------------------------------------
+Buffs.STAT_KEYS = { "hp", "mp", "str", "agi", "int", "dmg", "heal", "acc", "crit" }
+Buffs.STAT_LABELS = {
+    hp = "PV max",
+    mp = "PM max",
+    str = "Force",
+    agi = "Agilité",
+    int = "Intelligence",
+    dmg = "Dégâts",
+    heal = "Soins",
+    acc = "Précision",
+    crit = "Critique"
+}
+
+function Buffs.SanitizeStats(s)
+    local t = {}
+    for _, k in ipairs(Buffs.STAT_KEYS) do
+        t[k] = Clamp(floor(tonumber(type(s) == "table" and s[k] or 0) or 0), -999, 999)
+    end
+    return t
+end
+
+function Buffs.StatsString(s)
+    local t = {}
+    for i, k in ipairs(Buffs.STAT_KEYS) do t[i] = (s and s[k]) or 0 end
+    return table.concat(t, ":")
+end
+
+function Buffs.ParseStats(str)
+    local parts, t = { strsplit(":", tostring(str or "")) }, {}
+    for i, k in ipairs(Buffs.STAT_KEYS) do t[k] = tonumber(parts[i]) or 0 end
+    return Buffs.SanitizeStats(t)
+end
+
+function Buffs.StatsText(s)
+    local out = {}
+    for _, k in ipairs(Buffs.STAT_KEYS) do
+        local v = s and s[k] or 0
+        if v ~= 0 then out[#out + 1] = format("%+d %s", v, Buffs.STAT_LABELS[k]) end
+    end
+    return table.concat(out, ", ")
+end
+
+local function DefHas(def, tag)
+    for _, t in ipairs(def.tags or {}) do
+        if t == tag then return true end
+    end
+    return false
+end
+
+-- Buffs intégrés des nourritures (données : ADB.FOOD_BUFFS).
+Buffs.BUILTIN = {}
+for id, f in pairs(ADB.FOOD_BUFFS) do
+    Buffs.BUILTIN[id] = {
+        id = id,
+        name = f.name,
+        icon = f.icon,
+        duration = 99,
+        buffType = T.STATS,
+        value = 0,
+        tags = { "outofcombat", "untilrest" },
+        desc = "",
+        stats = Buffs.SanitizeStats(f.stats)
+    }
+end
+
 -- Hybrid damage: any buff type except Heal / Resist (value = element) / Boss deals its value as damage.
 function Buffs.DealsDamage(b)
     local t = b.buffType
     if t == T.DAMAGE then return true end
-    return t ~= T.HEAL and t ~= T.RESIST and t ~= T.BOSS and (b.value or 0) > 0
+    return t ~= T.HEAL and t ~= T.RESIST and t ~= T.BOSS and t ~= T.STATS and (b.value or 0) > 0
 end
 
 Buffs.active = {} -- [key] = { instance… }
@@ -57,15 +126,17 @@ function Buffs.InitDB()
             local id = type(d) == "table" and tonumber(d.id) and floor(d.id)
             if id and id >= 1 and id <= 9999 and not seen[id] and #defs < MAX_DEFS then
                 seen[id] = true
+                local bt = Clamp(floor(tonumber(d.buffType) or 1), 1, #Buffs.LABELS)
                 defs[#defs + 1] = {
                     id = id,
                     name = CleanName(d.name):sub(1, 24),
                     icon = ADB.SanitizeIcon(d.icon),
                     duration = Clamp(floor(tonumber(d.duration) or 1), 1, 20),
-                    buffType = Clamp(floor(tonumber(d.buffType) or 1), 1, #Buffs.LABELS),
+                    buffType = bt,
                     value = Clamp(floor(tonumber(d.value) or 0), 0, 999),
                     tags = Talents.SanitizeTags(d.tags),
                     desc = CleanName(d.desc or ""):sub(1, 100),
+                    stats = (bt == T.STATS) and Buffs.SanitizeStats(d.stats) or nil,
                 }
             end
         end
@@ -84,7 +155,7 @@ function Buffs.GetDefByName(name)
     for _, d in ipairs(ADB.db.buffDefs) do if d.name:lower() == name then return d end end
 end
 
-function Buffs.CreateDef(name, icon, duration, buffType, value, tags, editId, desc)
+function Buffs.CreateDef(name, icon, duration, buffType, value, tags, editId, desc, stats)
     if not ADB.IsGM() then return false end
     name = CleanName(name):sub(1, 24)
     if name == "" then
@@ -107,6 +178,7 @@ function Buffs.CreateDef(name, icon, duration, buffType, value, tags, editId, de
     d.name, d.icon, d.duration, d.buffType, d.value = name, icon, Clamp(duration, 1, 20), buffType, Clamp(value, 0, 999)
     d.tags = Talents.SanitizeTags(tags)
     d.desc = CleanName(desc or ""):sub(1, 100)
+    d.stats = (buffType == T.STATS) and Buffs.SanitizeStats(stats) or nil
     table.sort(ADB.db.buffDefs, function(a, b) return a.id < b.id end)
     Buffs.ResendTags(d.id)
     return true
@@ -203,6 +275,43 @@ function Buffs.Has(key, buffType)
     return false
 end
 
+-- Somme des modificateurs des StatsBuff actifs sur `key`.
+function Buffs.StatMods(key)
+    local m = { hp = 0, mp = 0, str = 0, agi = 0, int = 0, dmg = 0, heal = 0, acc = 0, crit = 0 }
+    for _, b in ipairs(Buffs.active[key] or {}) do
+        if b.buffType == T.STATS and b.stats then
+            for _, k in ipairs(Buffs.STAT_KEYS) do m[k] = m[k] + (b.stats[k] or 0) end
+        end
+    end
+    return m
+end
+
+-- Bonus plat Dégâts (effect 1) / Soins (effect 2), minimum 1 si l'effet de base est positif.
+function Buffs.ApplyFlat(key, effect, v)
+    if not v or v <= 0 then return v end
+    local m = Buffs.StatMods(key)
+    local f = (effect == 1) and m.dmg or ((effect == 2) and m.heal or 0)
+    if f == 0 then return v end
+    return max(1, v + f)
+end
+
+-- Joueur local : recale PV/PM sur les nouveaux maximums et republie la fiche quand les modificateurs changent.
+local lastModSig
+function Buffs.SyncVitals()
+    if not (ADB.db and ADB.playerName) or ADB.altContext then return end
+    local m, parts = Buffs.StatMods("P:" .. ADB.playerName), {}
+    for i, k in ipairs(Buffs.STAT_KEYS) do parts[i] = m[k] end
+    local sig = table.concat(parts, ",")
+    if sig == lastModSig then return end
+    lastModSig = sig
+    local d = ADB.Stats.GetBlock(ADB.playerName)
+    if d then
+        ADB.db.hp = math.min(ADB.db.hp, d.maxHp)
+        ADB.db.mp = math.min(ADB.db.mp, d.maxMp)
+    end
+    ADB.Sync.AfterLocalChange()
+end
+
 -- Returns accuracyBonus, critBonus, damageMultiplier, advantage (1 / -1 / 0).
 function Buffs.GetBonus(key)
     local acc, crit, dmg = 0, 0, 1
@@ -218,6 +327,8 @@ function Buffs.GetBonus(key)
     for _, b in ipairs(Buffs.active[key] or {}) do
         if b.buffType == T.ADVANTAGE then adv = true elseif b.buffType == T.DISADVANTAGE then dis = true end
     end
+    local sm = Buffs.StatMods(key)
+    acc, crit = acc + sm.acc, crit + sm.crit
     return acc, crit, dmg, (adv and not dis) and 1 or ((dis and not adv) and -1 or 0)
 end
 
@@ -234,15 +345,18 @@ end
 -- Application / replication
 ------------------------------------------------------------------------------
 local function Entry(b)
-    return format("%d,%d,%d,%d,%s,%s,%s,%s", b.id, b.left, b.buffType, b.value, b.icon, ADB.Escape(b.name, "[%%;,]"),
-        ADB.Escape(b.desc or "", "[%%;,]"), ADB.Escape(b.origin or "", "[%%;,]"))
+    local flags = (b.ooc and 1 or 0) + (b.rest and 2 or 0)
+    return format("%d,%d,%d,%d,%s,%s,%s,%s,%d,%s", b.id, b.left, b.buffType, b.value, b.icon,
+        ADB.Escape(b.name, "[%%;,]"), ADB.Escape(b.desc or "", "[%%;,]"), ADB.Escape(b.origin or "", "[%%;,]"),
+        flags, b.stats and Buffs.StatsString(b.stats) or "")
 end
 
 local function ReadEntry(e)
-    local id, left, bt, value, icon, name, desc, origin = strsplit(",", e)
+    local id, left, bt, value, icon, name, desc, origin, flags, st = strsplit(",", e)
     id, left, bt, value = tonumber(id), tonumber(left), tonumber(bt), tonumber(value)
     if not (id and left and bt and value and bt >= 1 and bt <= #Buffs.LABELS and icon) then return nil end
     origin = CleanName(Decode(origin or "")):sub(1, 40)
+    flags = tonumber(flags) or 0
     return {
         id = floor(id),
         left = Clamp(floor(left), 1, 99),
@@ -251,7 +365,10 @@ local function ReadEntry(e)
         icon = ADB.SanitizeIcon(icon),
         name = CleanName(Decode(name or "")):sub(1, 40),
         desc = CleanName(Decode(desc or "")):sub(1, 100),
-        origin = origin ~= "" and origin or nil
+        origin = origin ~= "" and origin or nil,
+        ooc = flags % 2 == 1,
+        rest = floor(flags / 2) % 2 == 1,
+        stats = (floor(bt) == T.STATS) and Buffs.ParseStats(st) or nil,
     }
 end
 
@@ -275,7 +392,7 @@ end
 -- GM only. inst = { id, left, buffType, value, icon, name }
 function Buffs.Apply(key, inst)
     if not ADB.IsGM() then return false end
-    if ADB.phase == "IDLE" then
+    if ADB.phase == "IDLE" and not inst.ooc then
         ADB.Print("Les buffs/debuffs ne s'appliquent qu'en combat.")
         return false
     end
@@ -312,9 +429,8 @@ end
 
 function Buffs.ApplyDef(def, key, bonus, mult, origin)
     local value = def.value
-    if def.buffType ~= T.RESIST and def.buffType ~= T.BOSS then
-        value = Clamp(
-            floor((def.value + (bonus or 0)) * (mult or 1) + 0.5), 0, 999)
+    if def.buffType ~= T.RESIST and def.buffType ~= T.BOSS and def.buffType ~= T.STATS then
+        value = Clamp(floor((def.value + (bonus or 0)) * (mult or 1) + 0.5), 0, 999)
     end
     return Buffs.Apply(key, {
         id = def.id,
@@ -324,7 +440,10 @@ function Buffs.ApplyDef(def, key, bonus, mult, origin)
         icon = def.icon,
         name = def.name,
         desc = def.desc,
-        origin = origin
+        origin = origin,
+        ooc = DefHas(def, "outofcombat"),
+        rest = DefHas(def, "untilrest"),
+        stats = def.stats,
     })
 end
 
@@ -360,8 +479,36 @@ function Buffs.Process(id, bonus, mult100, key, origin)
             desc = ""
         })
     end
-    local def = Buffs.GetDef(id)
+    local def = Buffs.GetDef(id) or Buffs.BUILTIN[id]
+    if def and Buffs.BUILTIN[id] then Buffs.RemoveFood(key) end
     if def then Buffs.ApplyDef(def, key, Clamp(bonus, 0, 5), Clamp(mult100, 0, 3000) / 100, origin) end
+end
+
+-- Retire les buffs de nourriture intégrés d'une cible (un seul "Bien mangé" à la fois).
+function Buffs.RemoveFood(key)
+    local list = Buffs.active[key]
+    for i = #(list or {}), 1, -1 do
+        if ADB.FOOD_BUFFS[list[i].id] then table.remove(list, i) end
+    end
+end
+
+-- GM : fin des buffs "jusqu'au prochain repos".
+function Buffs.ClearRest()
+    if not ADB.IsGM() then return end
+    local changed = {}
+    for key, list in pairs(Buffs.active) do
+        for i = #list, 1, -1 do
+            if list[i].rest then
+                table.remove(list, i)
+                changed[key] = true
+            end
+        end
+    end
+    for key in pairs(changed) do
+        if #Buffs.active[key] == 0 then Buffs.active[key] = nil end
+        Buffs.Broadcast(key)
+    end
+    ADB.BuffUI.Refresh()
 end
 
 function Buffs.ForceApply(id)
@@ -432,6 +579,7 @@ local function Receive(cmd, sender, p)
         Buffs.tagBuffer[id] = nil
     end
     ADB.BuffUI.Refresh()
+    if not ADB.IsGM() then Buffs.SyncVitals() end
 end
 for _, cmd in ipairs({ "BA", "BF", "BT" }) do
     Net.Register(cmd, function(sender, message, c) return Receive(c, sender, Net.Split(message)) end)
@@ -475,7 +623,7 @@ local function Resolve(allies)
             for i = #list, 1, -1 do
                 local b = list[i]
                 if b.buffType == T.HEAL or Buffs.DealsDamage(b) then ResolveEffect(key, b, haunted) end
-                if b.buffType ~= T.BOSS then
+                if b.buffType ~= T.BOSS and not b.rest then
                     b.left = b.left - 1
                     if b.left <= 0 then table.remove(list, i) end
                 end
@@ -548,10 +696,19 @@ ADB.Combat.OnPhase(function(phase)
     prevPhase = phase
     if prev == phase then return end
     if phase == "IDLE" then
-        wipe(Buffs.active)
-        wipe(Buffs.tmp)
         wipe(tagSent)
+        wipe(Buffs.tmp)
+        for key, list in pairs(Buffs.active) do
+            for i = #list, 1, -1 do
+                if not list[i].ooc then table.remove(list, i) end
+            end
+        end
+        for key, list in pairs(Buffs.active) do
+            if #list == 0 then Buffs.active[key] = nil end
+            Buffs.Broadcast(key) -- no-op hors MJ
+        end
         ADB.BuffUI.Refresh()
+        if not ADB.IsGM() then Buffs.SyncVitals() end
     elseif ADB.IsGM() then
         if prev == "PLAYER_TURN" then
             Resolve(true)
@@ -596,6 +753,19 @@ ticker:SetScript("OnUpdate", function(_, elapsed)
     else
         ix, iy, warned = nil, nil, nil
     end
+end)
+
+C_Timer.NewTicker(15, function()
+    local kind = ADB.db and ADB.playerName and ADB.db.wellFed
+    if not kind or ADB.altContext or ADB.IsGM() or not IsInGroup() or not ADB.Group.GetGMName() then return end
+    local food = ADB.CONSUMABLES[kind] and ADB.CONSUMABLES[kind].food
+    local id = food and food.buffId
+    if not id then return end
+    local key = "P:" .. ADB.playerName
+    for _, b in ipairs(Buffs.active[key] or {}) do
+        if b.id == id then return end
+    end
+    Buffs.Request(id, 0, 1, key)
 end)
 
 ADB.Events.Register("PLAYER_LOGIN", Buffs.InitDB)

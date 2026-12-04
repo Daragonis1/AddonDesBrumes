@@ -15,7 +15,7 @@ local Guild = {}
 ADB.Guild = Guild
 
 local QUEUE_MAX, RESEND, BLOCK = 30, 30, 300
-local tmp = {}                 -- [sender] = profile being received
+local tmp = {}                   -- [sender] = profile being received
 local inflight, blocked = {}, {} -- [queueId] = GetTime() (runtime only)
 local lastSig, lastGM
 
@@ -33,15 +33,26 @@ local function Sheet(s)
         xp = xp,
         level = ADB.Stats.LevelForXP(xp),
         copper = Clamp(floor(tonumber(s.copper) or 0), 0, ADB.COPPER_MAX),
-        strength = Stat("strength"), agility = Stat("agility"), intellect = Stat("intellect"),
-        hp = max(0, floor(tonumber(s.hp) or 0)), mp = max(0, floor(tonumber(s.mp) or 0)),
+        strength = Stat("strength"),
+        agility = Stat("agility"),
+        intellect = Stat("intellect"),
+        hp = max(0, floor(tonumber(s.hp) or 0)),
+        mp = max(0, floor(tonumber(s.mp) or 0)),
         shield = Clamp(floor(tonumber(s.shield) or 0), 0, ADB.SHIELD_MAX),
     }
 end
 
 function Guild.NewEntry()
-    return { seen = 0, profileAt = 0, sheet = Sheet(), aspiration = 0, inventory = {}, equipment = {},
-        talents = {}, queue = {} }
+    return {
+        seen = 0,
+        profileAt = 0,
+        sheet = Sheet(),
+        aspiration = 0,
+        inventory = {},
+        equipment = {},
+        talents = {},
+        queue = {}
+    }
 end
 
 local function Queue(q)
@@ -54,6 +65,9 @@ local function Queue(q)
             elseif x.kind == "item" then
                 local it = ADB.Items.Validate(x.item)
                 if it then out[#out + 1] = { id = x.id, kind = "item", item = it } end
+            elseif x.kind == "asp" then
+                local a = Clamp(floor(tonumber(x.amount) or 0), 1, 99)
+                out[#out + 1] = { id = x.id, kind = "asp", amount = a }
             end
         end
     end
@@ -151,6 +165,7 @@ end
 
 function Guild.QueueText(e)
     if e.kind == "xp" then return format("%+d XP", e.amount) end
+    if e.kind == "asp" then return format("+%d Aspiration", e.amount) end
     return ADB.Items.ColoredName(e.item)
 end
 
@@ -164,10 +179,17 @@ function Guild.Touch()
             local g = Guild.Get(name, true)
             g.seen = time()
             g.sheet = Sheet({
-                rpName = r.rpName, race = r.race ~= "" and r.race or g.sheet.race,
-                class = r.class ~= "" and r.class or g.sheet.class, xp = r.xp, copper = r.copper,
-                strength = r.strength, agility = r.agility, intellect = r.intellect,
-                hp = r.hp, mp = r.mp, shield = r.shield,
+                rpName = r.rpName,
+                race = r.race ~= "" and r.race or g.sheet.race,
+                class = r.class ~= "" and r.class or g.sheet.class,
+                xp = r.xp,
+                copper = r.copper,
+                strength = r.strength,
+                agility = r.agility,
+                intellect = r.intellect,
+                hp = r.hp,
+                mp = r.mp,
+                shield = r.shield,
             })
         end
     end
@@ -183,7 +205,9 @@ local function GmReceive(sender, message, cmd)
             prof = ADB.PROFESSION_BY_KEY[key] and
                 { key = key, xp = Clamp(floor(tonumber(p[3]) or 0), 0, ADB.PROF_XP[ADB.PROF_MAX_LEVEL]) } or nil,
             asp = max(0, floor(tonumber(p[4]) or 0)),
-            inv = {}, eq = {}, talents = {},
+            inv = {},
+            eq = {},
+            talents = {},
         }
         return
     end
@@ -191,9 +215,17 @@ local function GmReceive(sender, message, cmd)
     if not t then return end
     if cmd == "GI" then
         local it = ADB.Items.Validate({
-            kind = p[4], slot = p[5], rarity = tonumber(p[6]), icon = p[7],
+            kind = p[4],
+            slot = p[5],
+            rarity = tonumber(p[6]),
+            icon = p[7],
             stats = { tonumber(p[8]), tonumber(p[9]), tonumber(p[10]) },
-            name = Decode(p[11] or ""), skillsText = Decode(p[12] or ""), skillIds = p[13], count = tonumber(p[14]),
+            name = Decode(p[11] or ""),
+            skillsText = Decode(p[12] or ""),
+            skillIds = p[13],
+            count = tonumber(p[14]),
+            itemLevel = tonumber(p[15]),
+            origin = Decode(p[16] or ""),
         })
         if not it then return end
         if p[2] == "inv" then
@@ -233,7 +265,7 @@ local function Profile()
         msgs[#msgs + 1] = format("GI;%s;%s;%s;%s;%d;%s;%d;%d;%d;%s;%s;%s;%d", zone, key, it.kind, it.slot or "",
             it.rarity or 1, it.icon or "", it.stats and it.stats[1] or 0, it.stats and it.stats[2] or 0,
             it.stats and it.stats[3] or 0, Encode(it.name or ""), Encode(it.skillsText or ""),
-            table.concat(it.skillIds or {}, ","), it.count or 1)
+            table.concat(it.skillIds or {}, ","), it.count or 1) .. ADB.Items.WireTail(it)
     end
     for i = 1, ADB.INV_SLOTS do if db.inventory[i] then Item("inv", i, db.inventory[i]) end end
     for _, s in ipairs(ADB.EQUIP_SLOTS) do
@@ -302,6 +334,35 @@ function Guild.QueueItem(name, item)
     return true
 end
 
+function Guild.QueueAsp(name)
+    local g = Guild.Get(name)
+    if not g then return false end
+    for _, e in ipairs(g.queue) do
+        if e.kind == "asp" and not inflight[e.id] then
+            e.amount = math.min(99, e.amount + 1)
+            return true
+        end
+    end
+    if #g.queue >= QUEUE_MAX then return false end
+    g.queue[#g.queue + 1] = { id = NewId(), kind = "asp", amount = 1 }
+    return true
+end
+
+function Guild.GiveAspiration(names)
+    if not ADB.IsGM() then return end
+    local now, queued = 0, 0
+    for _, name in ipairs(names) do
+        if Guild.IsOnline(name) then
+            Net.Send("AP;" .. name)
+            now = now + 1
+        elseif Guild.QueueAsp(name) then
+            queued = queued + 1
+        end
+    end
+    ADB.Print(format("+1 point d'aspiration : %d joueur(s) servi(s) immédiatement, %d en attente.", now, queued))
+    if ADB.GuildUI then ADB.GuildUI.Refresh() end
+end
+
 function Guild.GiveXp(names, amount)
     if not ADB.IsGM() then return end
     amount = Clamp(floor(tonumber(amount) or 0), -ADB.XP_SEND_MAX, ADB.XP_SEND_MAX)
@@ -333,6 +394,8 @@ function Guild.Flush(name)
             inflight[e.id] = now
             if e.kind == "xp" then
                 Net.Enqueue(format("GX;%s;%s;%d", name, e.id, e.amount))
+            elseif e.kind == "asp" then
+                Net.Enqueue(format("GX;%s;%s;%d;a", name, e.id, e.amount))
             else
                 ADB.Gifts.Send(name, e.item, e.id)
             end
@@ -387,10 +450,18 @@ Net.Register("GX", function(sender, message)
     local p = Net.Split(message)
     local amount = tonumber(p[4])
     if p[2] ~= ADB.playerName or not p[3] or not amount or ADB.IsGM() or not ADB.db
-        or not ADB.IsGMName(sender) then return end
+        or not ADB.IsGMName(sender) then
+        return
+    end
     if not Guild.IsDone(sender, p[3]) then
         Guild.MarkDone(sender, p[3])
-        ADB.Stats.ReceiveXP(amount)
+        if p[5] == "a" then
+            ADB.db.aspirationPoints = (ADB.db.aspirationPoints or 0) + Clamp(floor(amount), 1, 99)
+            ADB.Print(format("Vous gagnez un point d'aspiration (total : %d).", ADB.db.aspirationPoints))
+            ADB.Sync.AfterLocalChange()
+        else
+            ADB.Stats.ReceiveXP(amount)
+        end
     end
     Net.Send("GA;" .. p[3])
 end)

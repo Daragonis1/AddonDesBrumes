@@ -85,7 +85,9 @@ function Talents.Execute(n, data, offTurn)
     local _, value = Talents.FormatDescription(n.desc, true, Talents.Multiplier(n), Talents.SpecBonus(n))
     local bonusAcc, bonusCrit, bonusDmg, advantage = ADB.Buffs.GetBonus("P:" .. ADB.playerName)
     advantage = ADB.Buffs.ResistAdvantage(advantage, targets and targets[1], n.element)
-    if value and n.effect == 1 then value = floor(value * bonusDmg + 0.5) end
+    if value and (n.effect == 1 or n.effect == 2) then
+        value = ADB.Buffs.ApplyFlat("P:" .. ADB.playerName, n.effect, value)
+    end
     local hasEffect = value and n.effect <= 3
     local mult, failed = 1, false
 
@@ -150,17 +152,15 @@ function Talents.Execute(n, data, offTurn)
     return true
 end
 
--- GM triggers a "Boss et Évènements" talent on the current target / zone (raw values, no stat scaling).
-function Talents.GmTrigger(n)
+-- GM triggers a "Boss et Évènements" talent on the current target / selected AoE targets (raw values, no stat scaling).
+-- picked = targets validated through the AoE selection window (AoeTarget.Submit).
+function Talents.GmTrigger(n, picked)
+    if n.aoe > 0 and not picked then return ADB.AoeTarget.Begin(n, nil, true) end
     local ci = Talents.ClassIndex(ADB.GM_CLASS)
-    local targets
-    if UnitExists("target") then
-        if n.aoe > 0 then
-            targets = ADB.Measure.ZoneTargets(n.aoe)
-        else
-            local e = ADB.Measure.UnitEntry("target")
-            targets = e and { e } or nil
-        end
+    local targets = picked
+    if not targets and UnitExists("target") then
+        local e = ADB.Measure.UnitEntry("target")
+        targets = e and { e } or nil
     end
     local names = NamesOf(targets)
     local _, value = Talents.FormatDescription(n.desc, true, 1, 0)
@@ -178,7 +178,9 @@ end
 function Talents.AfterConfirm(data)
     local n = data and Talents.GetNode(data.id)
     if not n then return end
-    if ADB.phase == "PLAYER_TURN" and not ADB.turnPassed then
+    if ADB.phase == "IDLE" and Talents.HasTag(n, "outofcombat") then
+        Talents.Execute(n, data, false)
+    elseif ADB.phase == "PLAYER_TURN" and not ADB.turnPassed then
         if Talents.Execute(n, data, false) and not n.bonusAction then ADB.Combat.ActionDone() end
     else
         StaticPopup_Show("ADB_TAL_HORSTOUR", n.name, nil, data)

@@ -186,6 +186,8 @@ function IW.SlotTooltip(b)
             end
         end
         if it.skillsText ~= "" then GameTooltip:AddLine("Compétences : " .. it.skillsText, 1, 0.82, 0, true) end
+        if ADB.IsGM() then GameTooltip:AddLine("Niveau d'objet : " .. it.itemLevel, 0.7, 0.7, 0.7) end
+        if it.origin ~= "" then GameTooltip:AddLine("|cff00ff00" .. it.origin .. "|r", 1, 1, 1, true) end
         GameTooltip:AddLine(b.zone == "eq" and "Clic droit : déséquiper" or "Clic droit : équiper", 0.6, 0.6, 0.6)
     end
     GameTooltip:Show()

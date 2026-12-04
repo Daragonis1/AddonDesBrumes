@@ -42,8 +42,8 @@ function Transfer.Export()
         end
     end
     for _, d in ipairs(ADB.db.buffDefs or {}) do
-        out[#out + 1] = format("B;%d;%s;%s;%d;%d;%d;%s", d.id, Esc(d.name), d.icon, d.duration, d.buffType, d.value,
-            Esc(d.desc or ""))
+        out[#out + 1] = format("B;%d;%s;%s;%d;%d;%d;%s;%s;%s", d.id, Esc(d.name), d.icon, d.duration, d.buffType,
+            d.value, Esc(d.desc or ""), table.concat(d.tags or {}, ","), ADB.Buffs.StatsString(d.stats))
     end
     return table.concat(out, "~")
 end
@@ -131,7 +131,9 @@ function Transfer.Parse(text)
                 duration = p[5],
                 buffType = p[6],
                 value = p[7],
-                desc = Decode(p[8] or "")
+                desc = Decode(p[8] or ""),
+                tags = p[9],
+                stats = ADB.Buffs.ParseStats(p[10])
             }
         end
     end

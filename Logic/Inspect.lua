@@ -8,7 +8,7 @@ local Encode, Decode = ADB.Encode, ADB.Decode
 
 local Inspect = {}
 ADB.Inspect = Inspect
-Inspect.pending, Inspect.tmp, Inspect.data = {}, {}, {}   -- [player] = true / partial / final
+Inspect.pending, Inspect.tmp, Inspect.data = {}, {}, {} -- [player] = true / partial / final
 Inspect.altMode = nil
 
 -- Player side: sends the current context's inventory.
@@ -17,9 +17,10 @@ local function SendInventory()
     Net.Enqueue("VB;" .. (db.copper or 0))
     local function Item(zone, key, it)
         Net.Enqueue(format("VI;%s;%s;%s;%s;%d;%s;%d;%d;%d;%s;%s;%s;%d;%s", zone, key, it.kind, it.slot or "",
-            it.rarity or 1, it.icon or "", it.stats and it.stats[1] or 0, it.stats and it.stats[2] or 0,
-            it.stats and it.stats[3] or 0, Encode(it.name or ""), Encode(it.skillsText or ""),
-            table.concat(it.skillIds or {}, ","), it.count or 1, table.concat(it.tags or {}, ",")))
+                it.rarity or 1, it.icon or "", it.stats and it.stats[1] or 0, it.stats and it.stats[2] or 0,
+                it.stats and it.stats[3] or 0, Encode(it.name or ""), Encode(it.skillsText or ""),
+                table.concat(it.skillIds or {}, ","), it.count or 1, table.concat(it.tags or {}, ","))
+            .. ADB.Items.WireTail(it))
     end
     for i = 1, ADB.INV_SLOTS do if db.inventory[i] then Item("inv", i, db.inventory[i]) end end
     for _, s in ipairs(ADB.EQUIP_SLOTS) do
@@ -47,10 +48,18 @@ local function GmReceive(sender, message, cmd)
         local t = Inspect.tmp[sender]
         if not t then return end
         local it = ADB.Items.Validate({
-            kind = p[4], slot = p[5], rarity = tonumber(p[6]), icon = p[7],
+            kind = p[4],
+            slot = p[5],
+            rarity = tonumber(p[6]),
+            icon = p[7],
             stats = { tonumber(p[8]), tonumber(p[9]), tonumber(p[10]) },
-            name = Decode(p[11] or ""), skillsText = Decode(p[12] or ""), skillIds = p[13],
-            count = tonumber(p[14]), tags = p[15],
+            name = Decode(p[11] or ""),
+            skillsText = Decode(p[12] or ""),
+            skillIds = p[13],
+            count = tonumber(p[14]),
+            tags = p[15],
+            itemLevel = tonumber(p[16]),
+            origin = Decode(p[17] or ""),
         })
         if not it then return end
         if p[2] == "inv" then

@@ -71,12 +71,14 @@ function CW.Refresh()
     f.Derived:SetText(format(
         "|cffffd100Rôle|r : %s\n\n" ..
         "|cffffd100Niveau|r : %d    |cffffd100XP|r : %s\n\n" ..
-        "|cffffd100Or|r : %s    |cffffd100Aspiration|r : %d\n\n" ..
+        "|cffffd100Or|r : %s    |cffffd100Aspiration|r : %d\n" ..
+        "|cffffd100XP d'entraînement|r : %d\n\n" ..
         "Force : %d   Agilité : %d   Intelligence : %d\n\n" ..
         "|cffff5050PV max|r : %d    (actuels : %d)\n" ..
         "|cff5080ffPM max|r : %d    (actuels : %d)\n\n" ..
         "Mult. Force : x%.2f\nMult. Agilité : x%.2f\nMult. Intelligence : x%.2f",
-        role, d.level, xp, ADB.FormatMoney(d.copper), ADB.db.aspirationPoints or 0, d.strength, d.agility, d.intellect,
+        role, d.level, xp, ADB.FormatMoney(d.copper), ADB.db.aspirationPoints or 0, d.trainingXp, d.strength, d.agility,
+        d.intellect,
         d.maxHp, d.hp, d.maxMp, d.mp, d.strengthMult, d.agilityMult, d.intellectMult))
 
     -- Buttons stacked from the bottom: shared first, then GM-only or player-only
@@ -125,11 +127,11 @@ function CW.RefreshSheet()
     f.Body:SetText(format(
         "|cff9d6bff%s|r\n\n" ..
         "|cffffd100Race|r : %s\n|cffffd100Classe|r : %s\n|cffffd100Niveau|r : %d    |cffffd100XP|r : %d\n" ..
-        "|cffffd100Or|r : %s\n\n" ..
+        "|cffffd100Or|r : %s    |cffffd100Entraînement|r : %d\n\n" ..
         "|cffffd100Force|r : %d\n|cffffd100Agilité|r : %d\n|cffffd100Intelligence|r : %d\n\n" ..
         "|cffff5050PV|r : %d / %d\n|cff5080ffPM|r : %d / %d\n\n" ..
         "Mult. Force : x%.2f\nMult. Agilité : x%.2f\nMult. Intelligence : x%.2f",
-        title, race, class, d.level, d.xp, ADB.FormatMoney(d.copper), d.strength, d.agility, d.intellect,
+        title, race, class, d.level, d.xp, ADB.FormatMoney(d.copper), d.trainingXp, d.strength, d.agility, d.intellect,
         d.hp, d.maxHp, d.mp, d.maxMp, d.strengthMult, d.agilityMult, d.intellectMult))
 end
 

@@ -15,13 +15,20 @@ end
 function IC.Refresh()
     local f = ADB.itemFrame
     if not f or not f.ready then return end
-    local cap = ADB.RARITIES[f.rarity].statCap
+    f.ilvl = Clamp(floor(tonumber(f.ILvl:GetText()) or 1), 1, ADB.ITEM_LEVEL_MAX)
+    local L = ADB.ITEM_LEVELS[f.ilvl]
+    f.rarity = L.rarity
+    f.RarityText:SetText(format("%s (budget %d)", RarityText(f.rarity), L.budget))
     local total = 0
     for i = 1, 3 do total = total + (tonumber(f.Stats[i]:GetText()) or 0) end
-    f.Total:SetText(format("Total : %s%d|r / %d", total > cap and "|cffff4040" or "|cff40ff40", total, cap))
+    f.Total:SetText(format("Total : %s%d|r / %d", total > L.budget and "|cffff4040" or "|cff40ff40", total, L.budget))
     f.IconTexture:SetTexture(ADB.IconTexture(f.icon))
-    local target = ADB.Group.GetTargetPlayer()
-    f.TargetText:SetText("Cible : " .. (target and ADB.Stats.DisplayName(target) or "|cffff4040aucune|r"))
+    if IC.onCreate then
+        f.TargetText:SetText("Destination : magasin")
+    else
+        local target = ADB.Group.GetTargetPlayer()
+        f.TargetText:SetText("Cible : " .. (target and ADB.Stats.DisplayName(target) or "|cffff4040aucune|r"))
+    end
 end
 
 function IC.CreateEquipment()
@@ -29,6 +36,7 @@ function IC.CreateEquipment()
         ADB.Print("Seul le MJ peut créer des objets.")
         return
     end
+    IC.Refresh()
     local f = ADB.itemFrame
     local name = CleanName(f.NameEdit:GetText())
     if name == "" then
@@ -37,23 +45,24 @@ function IC.CreateEquipment()
     end
     local stats, total = {}, 0
     for i = 1, 3 do
-        stats[i] = Clamp(floor(tonumber(f.Stats[i]:GetText()) or 0), 0, 12)
+        stats[i] = Clamp(floor(tonumber(f.Stats[i]:GetText()) or 0), 0, ADB.ITEM_STAT_MAX)
         total = total + stats[i]
     end
-    local cap = ADB.RARITIES[f.rarity].statCap
+    local cap = ADB.ITEM_LEVELS[f.ilvl].budget
     if total > cap then
-        ADB.Print(format("Trop de points de stats pour cette rareté (max %d).", cap))
+        ADB.Print(format("Trop de points de stats pour ce niveau d'objet (max %d).", cap))
         return
     end
     local target = ADB.Group.GetTargetPlayer()
-    if not target then
+    if not target and not IC.onCreate then
         ADB.Print("Ciblez un joueur possédant l'addon.")
         return
     end
     local it = ADB.Items.Validate({
         kind = "equip",
         slot = f.slot,
-        rarity = f.rarity,
+        itemLevel = f.ilvl,
+        origin = f.OriginEdit:GetText(),
         stats = stats,
         icon = f.icon,
         name = name,
@@ -61,7 +70,15 @@ function IC.CreateEquipment()
         skillIds = f.SkillIdsEdit:GetText(),
         tags = f.TagsEdit and f.TagsEdit:GetText() or "",
     })
-    if it then ADB.Items.Send(target, it, 1) end
+    if not it then return end
+    if IC.onCreate then
+        local cb = IC.onCreate
+        IC.onCreate = nil
+        cb(it)
+        IC.Refresh()
+    else
+        ADB.Items.Send(target, it, 1)
+    end
 end
 
 function IC.GiveConsumable(kind)
@@ -84,7 +101,15 @@ function IC.Open()
         ADB.Print("Seul le MJ (chef de groupe) peut créer des objets.")
         return
     end
+    if not ADB.itemFrame:IsShown() then IC.onCreate = nil end
     ADB.itemFrame:Show()
+end
+
+-- Mode magasin : l'équipement créé est transmis au callback au lieu d'être envoyé à une cible.
+function IC.OpenForShop(callback)
+    IC.Open()
+    IC.onCreate = callback
+    IC.Refresh()
 end
 
 local function RarityDropdown(parent, name, x, y, get, set)
@@ -108,11 +133,10 @@ local function RarityDropdown(parent, name, x, y, get, set)
 end
 
 function IC.Create()
-    local f = UI.BaseWindow("ADBItemFrame", 320, 570, "Créer un objet")
+    local f = UI.BaseWindow("ADBItemFrame", 320, 604, "Créer un objet")
     ADB.itemFrame = f
     f:SetPoint("CENTER", -300, 0)
-    f.slot, f.rarity, f.icon = "arme", 1, "INV_Sword_04"
-
+    f.slot, f.rarity, f.ilvl, f.icon = "arme", 1, 1, "INV_Sword_04"
     UI.Label(f, "Emplacement", 20, -40)
     f.SlotDrop = CreateFrame("Frame", "ADBItemSlotDrop", f, "UIDropDownMenuTemplate")
     f.SlotDrop:SetPoint("TOPLEFT", 100, -33)
@@ -132,12 +156,11 @@ function IC.Create()
     end)
     UIDropDownMenu_SetText(f.SlotDrop, ADB.SLOT_LABEL[f.slot])
 
-    UI.Label(f, "Rareté", 20, -74)
-    f.RarityDrop = RarityDropdown(f, "ADBItemRarDrop", 100, -67, function() return f.rarity end,
-        function(i)
-            f.rarity = i
-            IC.Refresh()
-        end)
+    UI.Label(f, "Niv. objet", 20, -74)
+    f.ILvl = UI.Input(f, 100, -71, 36, 2, true)
+    f.ILvl:SetText("1")
+    f.ILvl:SetScript("OnTextChanged", function() IC.Refresh() end)
+    f.RarityText = UI.Label(f, "", 144, -74)
 
     UI.Label(f, "Nom", 20, -112)
     f.NameEdit = UI.Input(f, 106, -109, 190, ADB.ITEM_NAME_MAX)
@@ -199,9 +222,14 @@ function IC.Create()
     end)
     UI.Label(f, "Tags (ex: dreadsteed, AddClassMage)", 20, -512, "GameFontNormalSmall")
     f.TagsEdit = UI.Input(f, 24, -530, 268, 600)
+    UI.Label(f, "Origine (texte vert en infobulle)", 20, -558, "GameFontNormalSmall")
+    f.OriginEdit = UI.Input(f, 24, -576, 268, ADB.ITEM_ORIGIN_MAX)
 
     f:SetScript("OnShow", IC.Refresh)
-    f:SetScript("OnHide", function() ADB.iconFrame:Hide() end)
+    f:SetScript("OnHide", function()
+        IC.onCreate = nil
+        ADB.iconFrame:Hide()
+    end)
     f.ready = true
     IC.Refresh()
 end

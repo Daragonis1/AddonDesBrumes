@@ -24,6 +24,9 @@ ADB.DB_DEFAULTS = {
     guild = {},
     guildSeq = 0,
     guildDone = {},
+    trainingXp = 0,
+    shops = {},
+    nextShopId = 1,
 }
 
 ------------------------------------------------------------------------------
@@ -178,6 +181,9 @@ function ADB.InitDB()
     db.aspirationPoints = max(0, floor(tonumber(db.aspirationPoints) or 0))
     db.giant = (db.giant == true) or nil -- Potion de taille de géant (jusqu'au prochain repos)
     ADB.Professions.InitDB(db)
+    db.trainingXp = max(0, floor(tonumber(db.trainingXp) or 0))
+    local wf = ADB.CONSUMABLES[db.wellFed or ""]
+    if not (wf and wf.food) then db.wellFed = nil end
 
     local inv = {}
     if type(db.inventory) == "table" then
@@ -235,6 +241,7 @@ function ADB.InitDB()
     db.hp = Clamp(db.hp, 0, maxHp)
     db.mp = Clamp(db.mp, 0, maxMp)
     ADB.Guild.InitDB(db)
+    ADB.Shop.InitDB(db)
     ADB.Talents.InitDB(db)
     ADB.db = db
 end

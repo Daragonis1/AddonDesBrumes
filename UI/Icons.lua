@@ -15,6 +15,8 @@ end
 
 local tmpTexture
 local function NameFromFileId(id)
+    local known = ADB.ICON_NAME_BY_ID and ADB.ICON_NAME_BY_ID[id]
+    if known then return known end
     local read = C_Texture and C_Texture.GetFilenameFromFileDataID
     if read then
         local ok, r = pcall(read, id)
@@ -42,27 +44,46 @@ local function Load()
                 if not seen[key] then
                     seen[key] = true
                     list[#list + 1] = (type(v) == "string") and name or v
-                    names[#names + 1] = name:lower()
+                    names[#names + 1] = (name ~= "") and key or ""
                 end
             end
         end
     end
+    for _, name in ipairs(ADB.ICON_NAMES or {}) do -- déjà en minuscules (généré)
+        if not seen[name] then
+            seen[name] = true
+            list[#list + 1] = name
+            names[#names + 1] = name
+        end
+    end
+    ADB.ICON_NAMES, ADB.ICON_NAME_BY_ID = nil, nil -- libère ~35k entrées redondantes
+    seen = nil
 end
 
+-- Filtre incrémental : si le texte prolonge le précédent, on ne rescanne que ses résultats.
 local function Filter(text)
     text = ((text or ""):lower():gsub("%s+", ""))
     if text == "" then return list end
     if filterCache.text == text then return filterCache.result end
-    local res
     if text:match("^%d+$") then
-        res = { tonumber(text) }
+        filterCache.text, filterCache.idx, filterCache.result = text, nil, { tonumber(text) }
+        return filterCache.result
+    end
+    local prev = filterCache.text
+    local base = (filterCache.idx and prev and #prev < #text and text:sub(1, #prev) == prev) and filterCache.idx or nil
+    local idx, res = {}, {}
+    if base then
+        for k = 1, #base do
+            local i = base[k]
+            if names[i]:find(text, 1, true) then idx[#idx + 1] = i end
+        end
     else
-        res = {}
         for i = 1, #names do
-            if names[i]:find(text, 1, true) then res[#res + 1] = list[i] end
+            if names[i]:find(text, 1, true) then idx[#idx + 1] = i end
         end
     end
-    filterCache.text, filterCache.result = text, res
+    for k = 1, #idx do res[k] = list[idx[k]] end
+    filterCache.text, filterCache.idx, filterCache.result = text, idx, res
     return res
 end
 
@@ -99,9 +120,15 @@ function Icons.CreateWindow()
 
     UI.Label(f, "Recherche", 16, -34, "GameFontNormalSmall")
     f.Filter = UI.Input(f, 80, -31, 180, 40)
+    local token = 0
     f.Filter:SetScript("OnTextChanged", function()
-        f.page = 1
-        Icons.Refresh()
+        token = token + 1
+        local t = token
+        C_Timer.After(0.15, function()
+            if t ~= token then return end
+            f.page = 1
+            Icons.Refresh()
+        end)
     end)
     UI.Label(f, "(nom ou ID)", 268, -34, "GameFontDisableSmall")
 
@@ -147,7 +174,10 @@ function Icons.CreateWindow()
     end)
     f.Slider = s
 
-    local function Page(delta) f.page = f.page + delta Icons.Refresh() end
+    local function Page(delta)
+        f.page = f.page + delta
+        Icons.Refresh()
+    end
     UI.Button(f, "<<", 16, -398, 40, function() Page(-10) end)
     UI.Button(f, "<", 60, -398, 40, function() Page(-1) end)
     f.PageText = UI.Label(f, "", 112, -402, "GameFontHighlightSmall")

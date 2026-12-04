@@ -34,6 +34,12 @@ function Net.Announce(text)
     SendChatMessage(text, IsInGuild() and "GUILD" or Net.GetChannel())
 end
 
+-- Annonce en canal Guilde (silencieux si le joueur n'est pas en guilde).
+function Net.GuildAnnounce(text)
+    if not IsInGuild() then return end
+    for _, s in ipairs(ADB.SplitUtf8(text, 240)) do SendChatMessage(s, "GUILD") end
+end
+
 -- Throttled send queue (1 message / 0.12 s) to avoid addon-message flooding.
 local queue, ticker = {}, nil
 function Net.Enqueue(msg)

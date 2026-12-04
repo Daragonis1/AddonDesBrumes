@@ -9,6 +9,11 @@ local BU = {}
 ADB.BuffUI = BU
 
 local function IsGood(b)
+    if b.buffType == T.STATS then
+        local s = 0
+        for _, v in pairs(b.stats or {}) do s = s + v end
+        return s >= 0
+    end
     return b.buffType == T.HEAL or b.buffType == T.WRATH or b.buffType == T.ADVANTAGE
         or b.buffType == T.RESIST
 end
@@ -21,6 +26,13 @@ local function Describe(b)
     elseif t == T.RESIST then
         return format("Résistance (%s) : les attaques de cet élément contre cette cible ont un désavantage.",
             ADB.TALENT.ELEMENTS[b.value] or "?")
+    end
+    if t == T.STATS then
+        local txt = Buffs.StatsText(b.stats)
+        if txt == "" then txt = "Vous avez bien mangé." end
+        if b.desc and b.desc ~= "" then txt = b.desc .. "\n" .. txt end
+        if b.rest then txt = txt .. "\nDure jusqu'au prochain repos." end
+        return txt
     end
     if b.desc and b.desc ~= "" then return b.desc end
     if t == T.DAMAGE then
@@ -48,7 +60,7 @@ local function ShowTooltip(ic)
     GameTooltip:SetOwner(ic, "ANCHOR_BOTTOMLEFT")
     GameTooltip:AddLine(b.name, good and 0.3 or 1, good and 1 or 0.3, 0.3)
     GameTooltip:AddLine(Describe(b), 1, 1, 1, true)
-    GameTooltip:AddLine(format("Tours restants : %d", b.left), 0.8, 0.8, 0.8)
+    if not b.rest then GameTooltip:AddLine(format("Tours restants : %d", b.left), 0.8, 0.8, 0.8) end
     GameTooltip:Show()
 end
 
@@ -84,7 +96,7 @@ local function UpdateRow(c, list, size, perRow, dir)
         ic:SetPoint(point, c, point, dir * col * (size + 3), -row * (size + 3))
         ic.b = b
         ic.tex:SetTexture(ADB.IconTexture(b.icon))
-        ic.count:SetText(b.left)
+        ic.count:SetText(b.rest and "" or b.left)
         if IsGood(b) then ic.border:SetColorTexture(0.1, 0.7, 0.1, 1) else ic.border:SetColorTexture(0.8, 0.1, 0.1, 1) end
         ic:Show()
     end
@@ -114,7 +126,8 @@ function BU.RefreshWindow()
     if not f or not f:IsShown() then return end
     f.IconTexture:SetTexture(ADB.IconTexture(f.icon))
     f.ElemDrop:SetShown(f.buffType == T.RESIST)
-    f.Value:SetShown(f.buffType ~= T.RESIST)
+    f.Value:SetShown(f.buffType ~= T.RESIST and f.buffType ~= T.STATS)
+    f.StatsPanel:SetShown(f.buffType == T.STATS)
     UIDropDownMenu_SetText(f.TypeDrop, Buffs.LABELS[f.buffType] or "")
     UIDropDownMenu_SetText(f.ElemDrop, ADB.TALENT.ELEMENTS[f.element] or "")
     f.Btn:SetText(f.editId and "Enregistrer" or "Créer")
@@ -146,7 +159,7 @@ end
 
 local ROWS = 12
 local function CreateWindow()
-    local f = UI.BaseWindow("ADBBuffMJFrame", 390, 526, "Buffs / Debuffs (MJ)")
+    local f = UI.BaseWindow("ADBBuffMJFrame", 390, 610, "Buffs / Debuffs")
     ADB.bufFrame = f
     f:SetPoint("CENTER", -300, 0)
     tinsert(UISpecialFrames, "ADBBuffMJFrame")
@@ -208,12 +221,16 @@ local function CreateWindow()
         f.Name:SetText("")
         f.Tags:SetText("")
         f.Desc:SetText("")
+        for _, e in ipairs(f.StatInputs) do e:SetText("0") end
         f.element = 1
         BU.RefreshWindow()
     end
     f.Btn = UI.Button(f, "Créer", 150, -147, 100, function()
+        local stats = {}
+        for i, k in ipairs(Buffs.STAT_KEYS) do stats[k] = tonumber(f.StatInputs[i]:GetText()) or 0 end
         if Buffs.CreateDef(f.Name:GetText(), f.icon, tonumber(f.Duration:GetText()) or 1, f.buffType,
-                f.buffType == T.RESIST and f.element or tonumber(f.Value:GetText()) or 0, f.Tags:GetText(), f.editId, f.Desc:GetText()) then
+                f.buffType == T.RESIST and f.element or tonumber(f.Value:GetText()) or 0, f.Tags:GetText(),
+                f.editId, f.Desc:GetText(), stats) then
             Reset()
         end
     end)
@@ -252,11 +269,27 @@ local function CreateWindow()
             f.Value:SetText(d.value)
             f.Desc:SetText(d.desc or "")
             f.Tags:SetText(table.concat(d.tags or {}, ","))
+            for i, k in ipairs(Buffs.STAT_KEYS) do f.StatInputs[i]:SetText((d.stats and d.stats[k]) or 0) end
             BU.RefreshWindow()
         end)
         r.apply = UI.Button(f, "Appliquer", 248, y, 70, function() Buffs.ForceApply(r.id) end)
         r.del = UI.Button(f, "X", 322, y, 28, function() Buffs.DeleteDef(r.id) end)
         f.rows[i] = r
+    end
+    -- StatsBuff : 9 champs (visibles uniquement pour le type "Bonus de stats")
+    local P = CreateFrame("Frame", nil, f)
+    P:SetPoint("TOPLEFT", 0, -512)
+    P:SetSize(390, 96)
+    f.StatsPanel = P
+    UI.Label(P, "Bonus de stats (négatif = malus)", 16, 0, "GameFontNormalSmall")
+    local short = { "PV", "PM", "For.", "Agi.", "Int.", "Dég.", "Soins", "Préc.", "Crit." }
+    f.StatInputs = {}
+    for i = 1, 9 do
+        local col, row = (i - 1) % 3, floor((i - 1) / 3)
+        UI.Label(P, short[i], 16 + col * 120, -22 - row * 24 - 3, "GameFontHighlightSmall")
+        local e = UI.Input(P, 16 + col * 120 + 36, -22 - row * 24, 50, 5)
+        e:SetText("0")
+        f.StatInputs[i] = e
     end
     f:SetScript("OnShow", BU.RefreshWindow)
 end

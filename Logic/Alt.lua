@@ -535,6 +535,7 @@ local function BuffKey(k)
 end
 ADB.Wrap(ADB.Buffs, "Has", function(orig, k, t) return orig(BuffKey(k), t) end)
 ADB.Wrap(ADB.Buffs, "GetBonus", function(orig, k) return orig(BuffKey(k)) end)
+ADB.Wrap(ADB.Buffs, "StatMods", function(orig, k) return orig(BuffKey(k)) end)
 
 -- Effects: the alt is an NPC for the GM; the main character remains a player.
 ADB.Wrap(ADB.Measure, "SendEffects", function(orig, list, effect, value)

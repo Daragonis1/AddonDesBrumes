@@ -62,9 +62,20 @@ function Stats.DisplayName(name)
     return name
 end
 
+local NO_MODS = { hp = 0, mp = 0, str = 0, agi = 0, int = 0, dmg = 0, heal = 0, acc = 0, crit = 0 }
+-- Modificateurs des StatsBuff actifs sur un joueur (clé "P:<nom>").
+function Stats.BuffMods(name)
+    if name and ADB.Buffs and ADB.Buffs.StatMods then return ADB.Buffs.StatMods("P:" .. name) end
+    return NO_MODS
+end
+
 local function LocalSource()
     local db = ADB.db
     local str, agi, int = Stats.FinalStats(db)
+    local m = Stats.BuffMods(ADB.playerName) -- les stats modifiées sont envoyées aux autres via "S"
+    if m.str ~= 0 then str = Clamp(str + m.str, 1, ADB.MAX_FINAL_STAT) end
+    if m.agi ~= 0 then agi = Clamp(agi + m.agi, 1, ADB.MAX_FINAL_STAT) end
+    if m.int ~= 0 then int = Clamp(int + m.int, 1, ADB.MAX_FINAL_STAT) end
     return {
         strength = str,
         agility = agi,
@@ -77,7 +88,8 @@ local function LocalSource()
         xp = db.xp,
         level = db.level,
         copper = db.copper,
-        shield = db.shield
+        shield = db.shield,
+        trainingXp = db.trainingXp
     }
 end
 
@@ -91,6 +103,9 @@ function Stats.GetBlock(name)
     end
     if not src then return nil end
     local maxHp, maxMp, sm, am, im = Stats.Vitals(src.strength, src.agility, src.intellect)
+    local mod = Stats.BuffMods(name)
+    if mod.hp ~= 0 then maxHp = max(1, maxHp + mod.hp) end
+    if mod.mp ~= 0 then maxMp = max(0, maxMp + mod.mp) end
     return {
         name = name,
         rpName = src.rpName,
@@ -100,6 +115,7 @@ function Stats.GetBlock(name)
         level = src.level or 1,
         copper = src.copper or 0,
         shield = src.shield or 0,
+        trainingXp = src.trainingXp or 0,
         strength = src.strength,
         agility = src.agility,
         intellect = src.intellect,
@@ -163,6 +179,37 @@ function Stats.ReceiveXP(amount)
     end
 end
 
+local function EndRest()
+    ADB.Talents.OnRest()
+    ADB.Sync.AfterLocalChange()
+    ADB.RestChoice.Show()
+end
+
+-- Repos effectif une fois la nourriture choisie (kind = type de nourriture mangée).
+function Stats.FinishRest(pct, kind)
+    local def = ADB.CONSUMABLES[kind or ""]
+    local food = def and def.food
+    if not (food and ADB.Items.RemoveConsumable(kind)) then
+        ADB.Print("|cffff2020Votre personnage meurt de faim : ce repos ne vous rend aucun PV ni PM.|r")
+        return EndRest()
+    end
+    local db = ADB.db
+    db.wellFed = kind -- persistant : le buff est ré-appliqué par Buffs (ticker) jusqu'au prochain repos
+    if food.buffId then ADB.Buffs.Request(food.buffId, 0, 1, "P:" .. ADB.playerName) end
+    local name = ADB.Items.ColoredName({ kind = kind })
+    if food.restBonus then
+        pct = min(100, pct + food.restBonus)
+        ADB.Print(format("Vous avez mangé : %s (+%d%% de récupération).", name, food.restBonus))
+    else
+        ADB.Print(format("Vous avez mangé : %s.", name))
+    end
+    local d = Stats.GetBlock(ADB.playerName)
+    db.hp = min(d.maxHp, db.hp + floor(d.maxHp * pct / 100 + 0.5))
+    db.mp = min(d.maxMp, db.mp + floor(d.maxMp * pct / 100 + 0.5))
+    ADB.Print(format("Le repos vous a restauré %d%% de vos PV et PM.", pct))
+    EndRest()
+end
+
 function Stats.ReceiveRest(pct)
     pct = Clamp(floor(pct), 0, 100)
     if ADB.db.giant then Stats.ModifySheet(function(db) db.giant = nil end) end
@@ -171,21 +218,21 @@ function Stats.ReceiveRest(pct)
         ADB.Sync.AfterLocalChange()
         return
     end
-    if ADB.Items.RemoveConsumable("ration") then
-        pct = min(100, pct + ADB.RATION_BONUS)
-        ADB.Print(format("Vous avez mangé une Ration : +%d%% de récupération.", ADB.RATION_BONUS))
-    else
-        ADB.Print("Votre repos n'a pas été réparateur car vous n'avez pas mangé à votre faim")
-    end
-    local db = ADB.db
-    local d = Stats.GetBlock(ADB.playerName)
-    db.hp = min(d.maxHp, db.hp + floor(d.maxHp * pct / 100 + 0.5))
-    db.mp = min(d.maxMp, db.mp + floor(d.maxMp * pct / 100 + 0.5))
-    ADB.Print(format("Le repos vous a restauré %d%% de vos PV et PM.", pct))
-    ADB.Talents.OnRest()
-    ADB.Sync.AfterLocalChange()
-    ADB.RestChoice.Show()
+    ADB.db.wellFed = nil -- le buff "Bien mangé" précédent expire (retiré côté MJ par Buffs.ClearRest)
+    local foods = ADB.Items.FoodList()
+    if #foods == 0 then return Stats.FinishRest(pct, nil) end
+    if #foods == 1 then return Stats.FinishRest(pct, foods[1].kind) end
+    ADB.RestChoice.ShowFood(foods, function(kind) Stats.FinishRest(pct, kind) end)
 end
+
+-- Alerte de connexion : aucune nourriture.
+function Stats.CheckFood()
+    if not ADB.db or ADB.IsGM() or #ADB.Items.FoodList() > 0 then return end
+    local msg = "Vous n'avez aucune nourriture ! Trouvez-en avant le prochain repos, sinon vous ne récupérerez rien."
+    ADB.Print("|cffff2020" .. msg .. "|r")
+    ADB.CombatUI.Alert(msg)
+end
+ADB.Events.Register("PLAYER_LOGIN", function() C_Timer.After(5, Stats.CheckFood) end)
 
 ------------------------------------------------------------------------------
 -- HP / MP / shield

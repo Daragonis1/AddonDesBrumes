@@ -12,6 +12,7 @@ Talents.viewClass      = nil -- tree currently displayed in the window (nil = ow
 Talents.pending        = nil -- [token] = request awaiting GM approval (set in Init)
 Talents.token          = 0
 Talents.source         = nil -- GM name trees were requested from
+Talents.loading        = {}  -- [class] = GetTime() pendant la réception d'un arbre (TS → TE)
 
 local TALENT           = {
     COLS = 16,
@@ -367,6 +368,11 @@ function Talents.PointsLeft() return Talents.PointsTotal() - Talents.PointsUsed(
 
 -- Drops invalid learned nodes, forgets lost extra classes, trims excess points, enforces single spec.
 function Talents.CleanupPoints()
+    local now = GetTime()
+    for c, t in pairs(Talents.loading) do
+        if now - t < 30 then return end -- arbre en cours de réception : état incomplet, on ne nettoie pas
+        Talents.loading[c] = nil
+    end
     local T = ADB.db.talents
     if type(T.extraClasses) ~= "table" then T.extraClasses = {} end
     local access, ok = Talents.AccessibleClasses(), {}

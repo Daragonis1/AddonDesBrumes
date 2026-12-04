@@ -195,11 +195,12 @@ function TalentNet.Receive(cmd, sender, message)
     local nodeId = floor(tonumber(p[3]) or 0)
 
     if cmd == "TS" then
+        Talents.loading[class] = GetTime()
         for _, n in pairs(tree.nodes) do n.stale = true end
         for _, b in pairs(tree.colorBoxes or {}) do b.stale = true end
     elseif cmd == "TE" then
+        Talents.loading[class] = nil
         for id, n in pairs(tree.nodes) do if n.stale then tree.nodes[id] = nil end end
-        for id, b in pairs(tree.colorBoxes or {}) do if b.stale then tree.colorBoxes[id] = nil end end
     elseif cmd == "TC" then
         local b = Talents.ValidateColorBox({
             id = p[3],

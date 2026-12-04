@@ -46,6 +46,12 @@ function ADB.FormatMoney(copper)
         math.floor(copper / 10000), math.floor((copper % 10000) / 100), copper % 100)
 end
 
+-- Version sans codes couleur (canaux de chat).
+function ADB.FormatMoneyPlain(copper)
+    copper = math.floor(tonumber(copper) or 0)
+    return format("%d Po %d Pa %d Pc", math.floor(copper / 10000), math.floor((copper % 10000) / 100), copper % 100)
+end
+
 function ADB.Print(msg)
     DEFAULT_CHAT_FRAME:AddMessage("|cff9d6bff[Brumes]|r " .. msg)
 end

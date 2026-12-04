@@ -45,8 +45,8 @@ E.DefineTag("TurtleAspect", [[
 hit: turtle
 ]])
 E.DefineTag("Traqueffroi", [[
-use: spawn 123456789
+use: spawn 2508441
 ]])
 E.DefineTag("Ravager", [[
-use: spawn 234567891
+use: spawn 2517269
 ]])

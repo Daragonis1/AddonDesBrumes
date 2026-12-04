@@ -56,6 +56,7 @@ end
 function GT.LaunchRest()
     if not ADB.IsGM() then return end
     local pct = GT.RestPercent()
+    ADB.Buffs.ClearRest()
     ADB.Net.Send(format("REST;%d", pct))
     local npcPct = min(100, pct + ADB.RATION_BONUS)
     for _, p in ipairs(ADB.db.npcs) do

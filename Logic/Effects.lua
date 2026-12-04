@@ -226,6 +226,9 @@ local function Value(ctx, tok, kind)
     if not raw then
         v = floor((v + Talents.SpecBonus(n)) * Talents.Multiplier(n) + 0.5)
         if kind == "damage" then v = floor(v * ctx.damageMult + 0.5) end
+        if kind == "damage" or kind == "heal" then
+            v = ADB.Buffs.ApplyFlat("P:" .. ADB.playerName, kind == "damage" and 1 or 2, v)
+        end
     end
     return max(0, v) * ctx.mult
 end

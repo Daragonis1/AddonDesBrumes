@@ -15,9 +15,10 @@ ADB.transferMode = nil
 function Gifts.Send(target, it, qid)
     local desc = ADB.SplitUtf8(it.desc or "", 60)
     Net.Enqueue(format("IT;%s;%s;%s;%d;%s;%d;%d;%d;%s;%s;%s;%d;%d;%s;%s", target, it.kind, it.slot or "",
-        it.rarity or 1, it.icon or "", it.stats and it.stats[1] or 0, it.stats and it.stats[2] or 0,
-        it.stats and it.stats[3] or 0, Encode(it.name or ""), Encode(it.skillsText or ""),
-        table.concat(it.skillIds or {}, ","), it.count or 1, #desc, table.concat(it.tags or {}, ","), qid or ""))
+            it.rarity or 1, it.icon or "", it.stats and it.stats[1] or 0, it.stats and it.stats[2] or 0,
+            it.stats and it.stats[3] or 0, Encode(it.name or ""), Encode(it.skillsText or ""),
+            table.concat(it.skillIds or {}, ","), it.count or 1, #desc, table.concat(it.tags or {}, ","), qid or "")
+        .. ADB.Items.WireTail(it))
     for i, s in ipairs(desc) do
         Net.Enqueue(format("IU;%s;%d;%d;%s", target, i, #desc, Encode(s)))
     end
@@ -68,6 +69,8 @@ local function Receive(sender, message, cmd)
             skillIds = p[12],
             count = tonumber(p[13]),
             tags = p[15],
+            itemLevel = tonumber(p[17]),
+            origin = Decode(p[18] or ""),
         }
         if nb <= 0 then
             Deliver(sender, t, qid)

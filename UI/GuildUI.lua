@@ -118,16 +118,25 @@ function GUI.RefreshDetail()
     end
     f.TitleText:SetText("Guilde - " .. f.who)
     local text
-    if f.tab == "inv" then text = InventoryText(g)
-    elseif f.tab == "tal" then text = TalentsText(g)
-    else text = SheetText(f.who, g) end
+    if f.tab == "inv" then
+        text = InventoryText(g)
+    elseif f.tab == "tal" then
+        text = TalentsText(g)
+    else
+        text = SheetText(f.who, g)
+    end
     f.Body:SetText(text)
     f.Body:GetParent():SetHeight(f.Body:GetStringHeight() + 12)
 end
 
 StaticPopupDialogs["ADB_GUILD_FORGET"] = {
     text = "Retirer %s du registre de guilde ?\nSes envois en attente seront perdus.",
-    button1 = YES, button2 = NO, timeout = 0, whileDead = 1, hideOnEscape = 1, preferredIndex = 3,
+    button1 = YES,
+    button2 = NO,
+    timeout = 0,
+    whileDead = 1,
+    hideOnEscape = 1,
+    preferredIndex = 3,
     OnAccept = function(_, data) if data then Guild.Forget(data) end end,
 }
 
@@ -292,6 +301,19 @@ function GUI.ValidateXp()
     GUI.Refresh()
 end
 
+function GUI.ValidateAsp()
+    local names = {}
+    for n in pairs(GUI.sel) do names[#names + 1] = n end
+    table.sort(names)
+    if #names == 0 then
+        ADB.Print("Cochez au moins un joueur.")
+        return
+    end
+    Guild.GiveAspiration(names)
+    wipe(GUI.sel)
+    GUI.Refresh()
+end
+
 local function CheckAll(on)
     wipe(GUI.sel)
     if on then
@@ -334,6 +356,7 @@ local function CreateWindow()
     }
     f.XpEdit = UI.Input(f, 270, y + 3, 70, 7)
     f.xpWidgets[#f.xpWidgets + 1] = f.XpEdit
+    f.xpWidgets[#f.xpWidgets + 1] = UI.Button(f, "+1 Aspiration", 520, y - 26, 126, GUI.ValidateAsp)
     f.XpEdit:SetScript("OnEnterPressed", function() GUI.ValidateXp() end)
     f.XpInfo = UI.Label(f, "", 16, y - 30, "GameFontHighlightSmall")
 

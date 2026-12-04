@@ -18,6 +18,7 @@ UI\Widgets.lua
 UI\Icons.lua
 Data\PetTypes.lua
 Data\Professions.lua
+Data\IconNames.lua
 Logic\Stats.lua
 Logic\Sync.lua
 Logic\Items.lua
@@ -50,6 +51,8 @@ Logic\Loot.lua
 UI\QuestUI.lua
 Logic\Inspect.lua
 Logic\Gifts.lua
+Logic\Shop.lua
+Logic\AoeTarget.lua
 Logic\Guild.lua
 Logic\Alt.lua
 Logic\Story.lua
@@ -59,6 +62,8 @@ Logic\CombatFeedback.lua
 UI\TypingIndicator.lua
 UI\GmTools.lua
 UI\GuildUI.lua
+UI\ShopUI.lua
+UI\AoeUI.lua
 UI\Settings.lua
 UI\ProfessionUI.lua
 UI\RestChoice.lua

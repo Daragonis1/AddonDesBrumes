@@ -22,11 +22,19 @@ function Combat.OnPhase(fn) listeners[#listeners + 1] = fn end
 -- Returns roll, label, {r,g,b}, multiplier, failed, criticalFailure.
 local function SingleRoll(accuracy, bonusAcc, bonusCrit)
     local r = math.random(1, 100)
-    if r <= 5 + bonusCrit then
+    local critMax, failFrom = 5, 96
+    if bonusCrit > 0 then
+        critMax = math.min(95, 5 + bonusCrit)
+    elseif bonusCrit < 0 then
+        failFrom = math.max(6, 96 + bonusCrit)
+    end
+    local threshold = accuracy + bonusAcc
+    if bonusAcc ~= 0 then threshold = math.max(6, math.min(95, threshold)) end
+    if r <= critMax then
         return r, "Réussite critique", { 0.4, 0.7, 1 }, 2, false, false
-    elseif r >= 96 then
+    elseif r >= failFrom then
         return r, "Échec critique", { 1, 0.2, 0.2 }, 1, true, true
-    elseif r <= accuracy + bonusAcc then
+    elseif r <= threshold then
         return r, "Réussite", { 0.3, 1, 0.3 }, 1, false, false
     end
     return r, "Échec", { 1, 0.6, 0.1 }, 1, true, false

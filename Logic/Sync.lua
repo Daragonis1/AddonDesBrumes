@@ -16,9 +16,9 @@ end
 function Sync.SendState()
     local db = ADB.db
     local d = ADB.Stats.GetBlock(ADB.playerName)
-    Net.Send(format("S;%d;%d;%d;%d;%d;%s;%d;%d;%s;%s;%d;%d",
+    Net.Send(format("S;%d;%d;%d;%d;%d;%s;%d;%d;%s;%s;%d;%d;%d",
         d.strength, d.agility, d.intellect, d.hp, d.mp, Encode(db.rpName or ""),
-        db.level, db.xp, Encode(db.race), Encode(db.class), db.copper, d.shield))
+        db.level, db.xp, Encode(db.race), Encode(db.class), db.copper, d.shield, db.trainingXp or 0))
 end
 
 local broadcastPending, requestPending = false, false
@@ -63,6 +63,7 @@ Net.Register("S", function(sender, message)
         class = class,
         copper = Clamp(floor(tonumber(p[12]) or 0), 0, ADB.COPPER_MAX),
         shield = Clamp(floor(tonumber(p[13]) or 0), 0, ADB.SHIELD_MAX),
+        trainingXp = math.max(0, floor(tonumber(p[14]) or 0)),
     }
     if isNew then ADB.UnitFrames.LayoutGroup() end
     ADB.RefreshAll()
@@ -106,10 +107,7 @@ end)
 
 Net.Register("REST", function(sender, message)
     local pct = tonumber(Net.Split(message)[2])
-    if pct and ADB.IsGMName(sender) then
-        ADB.Stats.ReceiveRest(pct)
-        ADB.RestChoice.Show()
-    end
+    if pct and ADB.IsGMName(sender) then ADB.Stats.ReceiveRest(pct) end
 end)
 
 Net.RegisterMany({ "GOLD", "GOLDM" }, function(sender, message, cmd)
@@ -141,6 +139,8 @@ Net.Register("IE", function(sender, message)
         skillsText = Decode(p[10] or ""),
         skillIds = p[11],
         tags = p[12],
+        itemLevel = tonumber(p[13]),
+        origin = Decode(p[14] or ""),
     })
     if it then ADB.Items.Receive(it, 1) end
 end)

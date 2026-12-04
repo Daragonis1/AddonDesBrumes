@@ -88,6 +88,8 @@ function Prof.Craft(r)
     local item = { kind = r.item }
     ADB.Items.Add(item, 1)
     ADB.Print(format("Vous fabriquez : %s.", ADB.Items.ColoredName(item)))
+    ADB.Net.GuildAnnounce(format("%s a fabriqué : %s.", ADB.Stats.DisplayName(ADB.playerName),
+        (ADB.Items.Info(item))))
     Prof.GainXP(Prof.XpOf(r))
     ADB.Sync.AfterLocalChange()
     return true

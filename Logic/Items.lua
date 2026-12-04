@@ -20,6 +20,31 @@ function Items.SanitizeSkillIds(s)
     return out
 end
 
+-- Ajuste la somme des stats au budget : la stat la plus élevée d'abord, puis les suivantes (ordre décroissant).
+function Items.FitStats(stats, budget)
+    local out = { stats[1], stats[2], stats[3] }
+    local order = { 1, 2, 3 }
+    table.sort(order, function(a, b)
+        if out[a] ~= out[b] then return out[a] > out[b] end
+        return a < b
+    end)
+    local diff = budget - (out[1] + out[2] + out[3])
+    for _, i in ipairs(order) do
+        if diff == 0 then break end
+        if diff > 0 then
+            local add = math.min(diff, ADB.ITEM_STAT_MAX - out[i])
+            out[i], diff = out[i] + add, diff - add
+        else
+            local sub = math.min(-diff, out[i])
+            out[i], diff = out[i] - sub, diff + sub
+        end
+    end
+    return out
+end
+
+-- Fin de trame réseau partagée par IE / IT / VI / GI : ";itemLevel;origineEnc".
+function Items.WireTail(it) return format(";%d;%s", it.itemLevel or 0, Encode(it.origin or "")) end
+
 -- Validates/sanitizes an item (local or received). Returns nil if invalid.
 function Items.Validate(t)
     if type(t) ~= "table" then return nil end
@@ -43,14 +68,23 @@ function Items.Validate(t)
     local rarity = Clamp(floor(tonumber(t.rarity) or 1), 1, #ADB.RARITIES)
     local stats, total = {}, 0
     for i = 1, 3 do
-        stats[i] = Clamp(floor(tonumber((type(t.stats) == "table" and t.stats[i]) or 0) or 0), 0, 12)
+        stats[i] = Clamp(floor(tonumber((type(t.stats) == "table" and t.stats[i]) or 0) or 0), 0, ADB.ITEM_STAT_MAX)
         total = total + stats[i]
     end
-    if total > ADB.RARITIES[rarity].statCap then return nil end
+    local ilvl = floor(tonumber(t.itemLevel) or 0)
+    if ilvl >= 1 and ilvl <= ADB.ITEM_LEVEL_MAX then
+        rarity = ADB.ITEM_LEVELS[ilvl].rarity
+        if total > ADB.ITEM_LEVELS[ilvl].budget then return nil end
+    else -- migration d'un équipement existant : iLvl minimum de sa rareté, stats ajustées au budget
+        ilvl = ADB.RARITY_MIN_ILVL[rarity]
+        stats = Items.FitStats(stats, ADB.ITEM_LEVELS[ilvl].budget)
+    end
     return {
         kind = "equip",
         slot = t.slot,
         rarity = rarity,
+        itemLevel = ilvl,
+        origin = CleanName(t.origin):sub(1, ADB.ITEM_ORIGIN_MAX),
         stats = stats,
         icon = ADB.SanitizeIcon(t.icon),
         name = name,
@@ -96,6 +130,40 @@ function Items.FindByTag(tag)
         end
     end
     return nil
+end
+
+-- Nourritures présentes dans l'inventaire (un élément par type) : { { kind, count } }
+function Items.FoodList()
+    local res, seen = {}, {}
+    for i = 1, ADB.INV_SLOTS do
+        local s = ADB.db.inventory[i]
+        local def = s and ADB.CONSUMABLES[s.kind]
+        if def and def.food and not seen[s.kind] then
+            seen[s.kind] = true
+            res[#res + 1] = { kind = s.kind, count = Items.CountConsumable(s.kind) }
+        end
+    end
+    return res
+end
+
+-- Corps complet d'infobulle (sans indications de clic) : boutiques.
+function Items.FillTooltip(it)
+    local G = GameTooltip
+    G:AddLine(Items.ColoredName(it))
+    local def = ADB.CONSUMABLES[it.kind]
+    if def then
+        G:AddLine(def.desc, 1, 0.82, 0, true)
+    elseif it.kind == "story" then
+        G:AddLine(it.desc ~= "" and it.desc or "Objet narratif", 1, 0.82, 0, true)
+    else
+        G:AddLine(ADB.SLOT_LABEL[it.slot], 1, 1, 1)
+        if ADB.IsGM() then G:AddLine("Niveau d'objet : " .. it.itemLevel, 0.7, 0.7, 0.7) end
+        for i = 1, 3 do
+            if it.stats[i] > 0 then G:AddLine("+" .. it.stats[i] .. " " .. ADB.STAT_LABELS[i], 0.1, 1, 0.1) end
+        end
+        if it.skillsText ~= "" then G:AddLine("Compétences : " .. it.skillsText, 1, 0.82, 0, true) end
+        if it.origin ~= "" then G:AddLine("|cff00ff00" .. it.origin .. "|r", 1, 1, 1, true) end
+    end
 end
 
 ------------------------------------------------------------------------------
@@ -361,7 +429,7 @@ function Items.Send(target, it, qty)
     if it.kind == "equip" then
         ADB.Net.Send(format("IE;%s;%s;%d;%s;%d;%d;%d;%s;%s;%s;%s", target, it.slot, it.rarity, it.icon,
             it.stats[1], it.stats[2], it.stats[3], Encode(it.name), Encode(it.skillsText),
-            table.concat(it.skillIds or {}, ","), table.concat(it.tags or {}, ",")))
+            table.concat(it.skillIds or {}, ","), table.concat(it.tags or {}, ",")) .. Items.WireTail(it))
     else
         ADB.Net.Send(format("IC;%s;%s;%d", target, it.kind, qty))
     end
