@@ -258,6 +258,9 @@ function Combat.PlayerEndTurn()
     ADB.ActionBar.Refresh()
 end
 
+-- True once this player's end of turn has been sent to the GM ("CD").
+function Combat.TurnEnded() return cdSent end
+
 -- Potion de vitesse : rend l'action déjà jouée, ou réserve une action gratuite. False si la fin de tour est partie.
 function Combat.GrantExtraAction()
     if ADB.phase ~= "PLAYER_TURN" or cdSent or ADB.extraAction then return false end

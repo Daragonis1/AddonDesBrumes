@@ -114,6 +114,7 @@ end)
 ------------------------------------------------------------------------------
 function Pets.GetState(p, sk)
     if ADB.phase ~= "PLAYER_TURN" then return false, "Ce n'est pas le tour des joueurs." end
+    if (p.hp or 0) <= 0 then return false, "Votre familier est hors de combat." end
     if Pets.used then return false, "Le familier a déjà agi ce tour." end
     if ADB.Buffs.Has("N:" .. p.id, ADB.Buffs.TYPE.STUN) then return false, "Votre familier est étourdi." end
     if (p.mp or 0) < sk.mana then return false, "Mana du familier insuffisant." end
@@ -155,11 +156,13 @@ function Pets.UseSkill(i)
         msg = msg .. format(" La compétence inflige %d dégâts.", value) .. (mult > 1 and " (effet doublé)" or "")
         if entry then
             ADB.Measure.SendEffects({ entry }, 1, value)
-            if sk.stun then
-                ADB.Buffs.Request(-1, sk.stun, 1, ADB.Buffs.KeyFromEntry(entry))
-                msg = msg .. format(" La cible est étourdie (%d tour).", sk.stun)
+            if sk.root then
+                local key = ADB.Buffs.KeyFromEntry(entry)
+                ADB.Buffs.Request(-2, sk.root, 1, key) -- -2 : immobilisation intégrée (Effects.lua)
+                if not ADB.Buffs.Has(key, ADB.Buffs.TYPE.BOSS) then
+                    msg = msg .. format(" La cible est immobilisée (%d tour).", sk.root)
+                end
             end
-            if sk.buff then ADB.Buffs.Request(sk.buff, 0, 1, ADB.Buffs.KeyFromEntry(entry)) end
         end
         if ADB.Effects.OnPetHit then ADB.Effects.OnPetHit(p) end
     end

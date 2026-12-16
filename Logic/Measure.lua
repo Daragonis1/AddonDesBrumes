@@ -11,7 +11,7 @@ ADB.Measure = Measure
 Measure.enemyDamage = {} -- [guid] = cumulative damage on enemies that have no sheet
 local movement = nil     -- { m, x0, y0, info, raid } during the player's turn
 local BASE_MOVE_LIMIT = 15
-local moveLimit = BASE_MOVE_LIMIT
+local extraMove = 0      -- bonus metres granted by skills this turn
 
 -- { range, itemID } : range estimation for units without coordinates
 local RANGE_ITEMS = {
@@ -246,7 +246,7 @@ end)
 ------------------------------------------------------------------------------
 -- Phases & movement counter
 ------------------------------------------------------------------------------
-Measure.reported = {} -- GM: [player] = metres travelled this turn
+Measure.reported = {} -- GM: [player] = { m = metres travelled this turn, base = movement threshold }
 Measure.moveAnnounced = false
 
 function Measure.OnPhase(phase)
@@ -254,12 +254,12 @@ function Measure.OnPhase(phase)
     if phase == "PLAYER_TURN" then
         movement = { m = 0 }
         movement.x0, movement.y0 = Position("player")
-        moveLimit = BASE_MOVE_LIMIT
+        extraMove = 0
         wipe(Measure.reported)
         Measure.moveAnnounced = false
     elseif phase == "IDLE" then
         movement = nil
-        moveLimit = BASE_MOVE_LIMIT
+        extraMove = 0
         wipe(Measure.enemyDamage)
         wipe(Measure.reported)
         wipe(Measure.known)
@@ -270,33 +270,41 @@ end
 
 function Measure.AddMovement(meters)
     if not movement then return false end
-    moveLimit = moveLimit + meters
+    extraMove = extraMove + meters
     return true
 end
 
 -- Distance compared to the thresholds (bonus movement shifts them).
-local function Effective() return max(0, movement.m - (moveLimit - BASE_MOVE_LIMIT)) end
+-- Normal movement threshold: 15 m (+15 m with a "movebonus" passive such as Nightsaber); sprint up to 2x.
+function Measure.BaseLimit() return BASE_MOVE_LIMIT + ADB.Effects.MoveBonus() end
 
--- Wire: "MV;metres" (player→GM), "MA;textEnc" (GM→players)
+-- Distance compared to the thresholds (bonus movement shifts them).
+local function Effective() return max(0, movement.m - extraMove) end
+
+-- Wire: "MV;metres;threshold" (player→GM), "MA;textEnc" (GM→players)
 function Measure.SendDistance()
     if ADB.IsGM() or not movement then return end
-    Net.Send(format("MV;%.1f", Effective()))
+    Net.Send(format("MV;%.1f;%d", Effective(), Measure.BaseLimit()))
 end
 
 Net.Register("MV", function(sender, message)
     if not (ADB.IsGM() and ADB.roster[sender]) then return end
-    local m = tonumber(Net.Split(message)[2])
-    if m then Measure.reported[sender] = ADB.Clamp(m, 0, 99999) end
+    local p = Net.Split(message)
+    local m = tonumber(p[2])
+    if m then
+        local base = ADB.Clamp(floor(tonumber(p[3]) or BASE_MOVE_LIMIT), BASE_MOVE_LIMIT, BASE_MOVE_LIMIT * 2)
+        Measure.reported[sender] = { m = ADB.Clamp(m, 0, 99999), base = base }
+    end
 end)
 
 -- GM: true if someone sprinted / went over the limit (announces once, turn must then be forced by the GM).
 function Measure.CheckViolations()
     local sprint, illegal = {}, {}
-    for n, m in pairs(Measure.reported) do
+    for n, r in pairs(Measure.reported) do
         local name = ADB.Stats.DisplayName(n)
-        if m > BASE_MOVE_LIMIT * 2 then
-            illegal[#illegal + 1] = name
-        elseif m > BASE_MOVE_LIMIT then
+        if r.m > r.base * 2 then
+            illegal[#illegal + 1] = format("%s (%dm)", name, r.base * 2)
+        elseif r.m > r.base then
             sprint[#sprint + 1] = name
         end
     end
@@ -307,7 +315,7 @@ function Measure.CheckViolations()
         table.sort(illegal)
         local parts = {}
         if #sprint > 0 then parts[#parts + 1] = "SPRINT: " .. table.concat(sprint, ", ") end
-        if #illegal > 0 then parts[#parts + 1] = "PLUS QUE 30m: " .. table.concat(illegal, ", ") end
+        if #illegal > 0 then parts[#parts + 1] = "PLUS QUE LA LIMITE: " .. table.concat(illegal, ", ") end
         local text = ADB.SplitUtf8("Déplacement - " .. table.concat(parts, " - "), 200)[1]
         Net.Send("MA;" .. ADB.Encode(text))
         ADB.CombatUI.Alert(text, 1, 0.2, 0.2)
@@ -322,20 +330,13 @@ Net.Register("MA", function(sender, message)
 end)
 
 -- 0.2 s ticker: target distance label + movement counter (kept visible until the end of combat).
+-- 0.2 s ticker: movement counter (kept visible until the end of combat).
 local ticker, acc = CreateFrame("Frame"), 0
 ticker:SetScript("OnUpdate", function(_, elapsed)
     acc = acc + elapsed
     if acc < 0.2 then return end
     acc = 0
     if not ADB.db or not ADB.playerName then return end
-
-    local tf = ADBTargetFrame
-    if tf and tf:IsShown() then
-        local d, est
-        if UnitExists("target") then d, est = Measure.Distance("target") end
-        ADB.UnitFrames.SetDistanceText(d and format(est and "Distance : ~%d m" or "Distance : %d m", floor(d + 0.5)) or
-            "")
-    end
 
     if movement and ADB.phase ~= "IDLE" and not ADB.IsGM() then
         local x, y = Position("player")
@@ -344,10 +345,11 @@ ticker:SetScript("OnUpdate", function(_, elapsed)
             movement.m = sqrt((x - movement.x0) ^ 2 + (y - movement.y0) ^ 2)
         end
         local m = Effective()
+        local base = Measure.BaseLimit()
         local status, r, g, b = "Déplacement normal", 0.4, 1, 0.4
-        if m > BASE_MOVE_LIMIT * 2 then
+        if m > base * 2 then
             status, r, g, b = "Illégal", 1, 0.3, 0.3
-        elseif m > BASE_MOVE_LIMIT then
+        elseif m > base then
             status, r, g, b = "Sprint", 1, 0.8, 0.2
         end
         ADB.CombatUI.SetMovementText(format("Distance du point de départ : %.1f m", movement.m), status, r, g, b)

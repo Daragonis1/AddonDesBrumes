@@ -391,16 +391,6 @@ function UF.RefreshTarget()
     f.SheetButton:SetShown(d ~= nil and f.charName ~= ADB.playerName and ADB.IsGM())
 end
 
-function UF.SetDistanceText(text)
-    local t = ADBTargetFrame
-    if not t then return end
-    if not t.Dist then
-        t.Dist = t:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        t.Dist:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 6, -3)
-    end
-    t.Dist:SetText(text)
-end
-
 function UF.RefreshMembers()
     for _, b in ipairs(ADB.memberFrames) do
         if b:IsShown() and b.charName then

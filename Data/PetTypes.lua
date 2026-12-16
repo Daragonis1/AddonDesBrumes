@@ -3,17 +3,16 @@
 local ADB = ADB
 local format = string.format
 
-local function Attack(name, icon, base, mana, stun, buff)
+local function Attack(name, icon, base, mana, root)
     return {
         name = name,
         icon = icon,
         base = base,
         accuracy = 60,
         mana = mana,
-        stun = stun,
-        buff = buff,
+        root = root,
         desc = format("Inflige [%d] dégât%s%s.", base, base > 1 and "s" or "",
-            stun and (" et étourdit la cible " .. stun .. " tour") or "")
+            root and (" et immobilise la cible " .. root .. " tour") or "")
     }
 end
 
@@ -44,7 +43,7 @@ ADB.PET_TYPES = {
         mp = 10,
         baseHp = 15,
         skills = { Attack("Attaque de base", "INV_Sword_04", 1, 0),
-            Attack("Charge de sanglier", "Ability_Warrior_Charge", 1, 3, 1, 3) }
+            Attack("Charge de sanglier", "Ability_Warrior_Charge", 1, 3, 1) }
     },
     ["Machine"] = {
         icon = "INV_Misc_Gear_01",

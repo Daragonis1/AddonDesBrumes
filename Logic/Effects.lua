@@ -8,6 +8,7 @@
 --   Commands   : damage WHO V | heal WHO V | shield WHO V | mana V | move M | cd "Talent"|"#tag" N
 --                recharge "Talent" | buff WHO ID | say "text"
 --   Passives   : bonus "Talent"|#tag V | manatopv | luna THRESHOLD%
+--   Passives   : bonus "Talent"|#tag V | manatopv | luna THRESHOLD% | movebonus M
 -- New effect = new Effects.Define line. New command = COMMANDS.name = function(ctx, args).
 local ADB = ADB
 local Talents = ADB.Talents
@@ -425,6 +426,14 @@ ADB.Wrap(Talents, "SpecBonus", function(orig, n)
     end
     return b
 end)
+
+-- movebonus: extra base movement in metres (Nightsaber). Not cumulative: the best passive wins.
+function Effects.MoveBonus()
+    local best = 0
+    for _, c in ipairs(Effects.Passives("movebonus")) do best = max(best, tonumber(c[2]) or 0) end
+    return best
+end
+
 
 -- luna: heals/shields doubled on an ally under the HP threshold.
 function Effects.LunaDoubles(e, effect)

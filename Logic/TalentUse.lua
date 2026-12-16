@@ -53,20 +53,6 @@ function Talents.Execute(n, data, offTurn)
         return false
     end
 
-    if n.range > 0 and not ADB.altContext then
-        if not UnitExists("target") then
-            ADB.Print(format("Cible requise (portée : %dm).", n.range))
-            return false
-        end
-        local d = ADB.Measure.Distance("target")
-        if d and d > n.range then
-            local m = format("Cible trop éloignée. Portée : %dm, Distance actuelle : %dm", n.range, floor(d + 0.5))
-            ADB.Print(m)
-            UIErrorsFrame:AddMessage(m, 1, 0.3, 0.3)
-            return false
-        end
-    end
-
     local db = ADB.db
     db.mp = max(0, db.mp - n.mana)
     if n.hpCost > 0 then db.hp = max(0, db.hp - n.hpCost) end

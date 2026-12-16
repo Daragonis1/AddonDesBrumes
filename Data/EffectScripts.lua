@@ -29,6 +29,9 @@ hit: cd "#Traqueffroi" 1 t
 E.DefineTag("Moonguard", [[
 passive: luna 50
 ]])
+E.DefineTag("Nightsaber", [[
+passive: movebonus 15
+]])
 E.DefineTag("Immolate", [[
 hit: manaint 3
 ]])

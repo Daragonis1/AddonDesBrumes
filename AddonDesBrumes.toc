@@ -59,6 +59,7 @@ Logic\Story.lua
 Logic\Boss.lua
 Logic\Forms.lua
 Logic\CombatFeedback.lua
+Logic\Afk.lua
 UI\TypingIndicator.lua
 UI\GmTools.lua
 UI\GuildUI.lua
